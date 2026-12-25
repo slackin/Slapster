@@ -1,0 +1,1 @@
+First release: get music from SMB, NFS and DLNA servers on your network, and play it with a full music and video player.

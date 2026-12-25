@@ -87,6 +87,8 @@ fun MusicScreen(
                 is MusicPage.ArtistPage -> ArtistPage(music, page.artist, songs)
                 is MusicPage.AlbumPage -> AlbumPage(music, page.id, songs)
                 is MusicPage.FolderPage -> FolderPage(music, page.path, songs)
+                MusicPage.About -> AboutPage(model::openPage, model::closePage)
+                is MusicPage.LicensePage -> LicensePage(page.file, model::closePage)
                 is MusicPage.PlaylistPage -> PlaylistPage(library.playlists.firstOrNull { it.id == page.id }, songs)
             }
         }
@@ -103,6 +105,7 @@ private fun Home(music: MusicLibrary, playlists: List<Playlist>, actions: SongAc
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Header(stringResource(R.string.music)) {
         ActionIcon(R.drawable.ic_search, R.string.search) { actions.open(MusicPage.Search) }
+        Menu(R.string.about to { actions.open(MusicPage.About) })
     }
     SecondaryScrollableTabRow(tab, edgePadding = 0.dp, minTabWidth = 72.dp) {
         LibraryTab.entries.forEachIndexed { index, entry ->

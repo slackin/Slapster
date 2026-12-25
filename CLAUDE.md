@@ -54,8 +54,8 @@ Keep this section current.
 - Albums are grouped by `MusicLibrary`, not by Android's album ID, which splits
   compilations by singer.
 - Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made
-  builds are GPL, which would decide this app's license, so
-  `scripts/build-ffmpeg-decoder.sh` makes an LGPL one, `app/libs/*.aar`. Rebuild
+  builds follow other Media3 versions, so
+  `scripts/build-ffmpeg-decoder.sh` makes our own, under the LGPL, `app/libs/*.aar`. Rebuild
   it when changing the Media3 version.
 - Playlists are .m3u8 files in "Playlists" in the save folder, so that they
   survive reinstalling and work in other players. Other .m3u files are only read.
@@ -66,6 +66,15 @@ Keep this section current.
 - DLNA links are always opened at the server's known address, as servers with
   several addresses can send another one.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
+
+## Releases
+
+- License: GPL 3 only. Libraries have to be compatible with it, and belong in
+  `app/src/main/assets/licenses` when they are added.
+- `docs/play-store.md` has the steps for releases and for Google Play.
+- The release key is in a folder outside the project that only the owner has. It
+  signs both the GitHub and Google Play versions, and can't be replaced.
+- Never use real album covers or artists in store pictures.
 
 ## Main target: STAR 1
 

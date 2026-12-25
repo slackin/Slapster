@@ -51,10 +51,23 @@ Needs JDK 17 and the Android SDK.
 
 Use `assembleDaily` instead for everyday use, as it runs much faster.
 
+## License
+
+Copyright (C) 2026 the Slapster contributors
+
+Slapster is free software: you can redistribute it and/or modify it under the terms
+of the [GNU General Public License](LICENSE), version 3, as published by the Free
+Software Foundation. It is distributed in the hope that it will be useful, but
+without any warranty; without even the implied warranty of merchantability or
+fitness for a particular purpose.
+
+Slapster [doesn't collect anything about you](PRIVACY.md).
+
 ## Third-party code
 
 Besides the libraries in `gradle/libs.versions.toml`, the app includes
 `app/libs/media3-decoder-ffmpeg.aar`. It contains
 [Media3's FFmpeg decoder](https://github.com/androidx/media/tree/release/libraries/decoder_ffmpeg)
 (Apache License 2.0) and [FFmpeg](https://ffmpeg.org) 6.0 (LGPL 2.1 or later).
-`scripts/build-ffmpeg-decoder.sh` builds it from their source code.
+`scripts/build-ffmpeg-decoder.sh` builds it from their source code. All licenses are
+in the app, under About Slapster.

@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// The release key is kept outside the project. local.properties says where:
+// signing.properties=/path/to/signing.properties
+// That file has storeFile (relative to itself), storePassword, keyAlias and keyPassword.
+val signingFile = rootProject.file("local.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty("signing.properties") }
+    ?.let(::file)
+    ?.takeIf { it.exists() }
 
 android {
     namespace = "io.github.slackin.slapster"
@@ -11,11 +21,27 @@ android {
         applicationId = "io.github.slackin.slapster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 10
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (signingFile != null) {
+            val signing = Properties().apply { signingFile.inputStream().use(::load) }
+            create("release") {
+                storeFile = signingFile.resolveSibling(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        release {
+            // Without the key, the release build still works but isn't signed.
+            signingConfig = signingConfigs.findByName("release")
+        }
         debug {
             applicationIdSuffix = ".debug"
         }

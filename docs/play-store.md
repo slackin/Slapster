@@ -1,0 +1,100 @@
+# Publishing on Google Play
+
+What to fill in, in the order the Play Console asks for it. The rules were checked
+in December 2026. The texts and pictures are in `fastlane/metadata/android/en-US`.
+
+## 1. Create the app
+
+- Name: `title.txt`. Language: English (United States). App, not game. Free.
+- The package name, `io.github.slackin.slapster`, can never change after the first
+  upload.
+
+## 2. Signing: do this before the first release
+
+The versions on GitHub and Google Play should have the same signature, so that
+people can switch between them. By default Google makes a new key, so:
+
+1. Start a release under **Testing > Internal testing**, and choose **Change key**
+   on the Play app signing page.
+2. Choose to provide a copy of your own key, and follow the steps with
+   `slapster-release.jks` from the signing folder. The alias is `slapster`.
+3. Check that the SHA-256 fingerprint of the app signing key is
+   `D9:8F:26:CC:19:59:29:A1:0B:33:64:CF:2E:AC:B8:5E:CD:78:E4:B3:5A:AB:41:E8:1E:1D:C5:FA:E5:A8:7C:D7`.
+
+## 3. App content
+
+| Question | Answer |
+|---|---|
+| Privacy policy | `https://github.com/slackin/Slapster/blob/main/PRIVACY.md` |
+| Ads | No |
+| App access | Some features need a login. See the instructions below |
+| Content rating | Category: utility or all other apps. No to every question about content |
+| Target audience | 13 and older. Including children brings extra rules, for no benefit |
+| News, health, finance, government | No |
+| Advertising ID | Not used |
+
+**Instructions for app access:**
+
+> Playing music and videos on the device needs no login. Slapster has no accounts of
+> its own. The Servers tab connects to file servers (SMB) on the user's own local
+> network, with that server's username and password. To try it, share a folder from
+> any Windows, Mac or Linux computer on the same Wi-Fi network, and open the Servers
+> tab. NFS and DLNA servers need no login.
+
+## 4. Data safety
+
+- Does the app collect or share any of the required user data types? **No.**
+
+Why: nothing ever goes to the developers or another company. The server login goes
+only to the user's own server on their own network, when they open it. Google's page
+doesn't mention servers that users run themselves, so this is our reading of it. If
+a reviewer disagrees, declare "User IDs" as collected, required, for app
+functionality, encrypted in transit: no.
+
+## 5. Permissions that need a declaration
+
+**Photo and video permissions** (`READ_MEDIA_VIDEO`), frequent use:
+
+> Slapster is a media player. Its Videos tab lists all videos on the device so that
+> the user can browse and play them, and shows how far each one was watched. The
+> photo picker can only hand over single files that the user picks each time, so a
+> video library can't be built with it. Slapster doesn't access photos.
+
+**Foreground service: data sync**, use case "Network upload or download":
+
+> Downloads music and videos that the user picked from a server on their local
+> network. The user starts each download by tapping the download button. Albums can
+> take minutes, and the user expects them to finish with the screen off. If the
+> system stopped it, files would be missing. A notification shows the progress, and
+> downloads can be cancelled in the app at any time.
+
+**Foreground service: media playback**, use case "Audio or video playback":
+
+> Plays music that the user started, with the screen off or while using other apps.
+> Interrupting it stops the music. It has a media notification with controls.
+
+Both need a link to a video. Upload `foreground-download.mp4` and
+`foreground-playback.mp4` to YouTube as unlisted videos, for example.
+
+## 6. Store listing
+
+- Category: Music & Audio. Tags: music player, file sharing.
+- Email address: required, and visible to everyone.
+- Texts, icon, feature graphic and screenshots: from the metadata folder.
+
+## 7. Testing before release
+
+Personal developer accounts made after November 13, 2023 need a closed test first,
+with at least 12 testers who stay opted in for 14 days in a row. After that, apply
+for production access. Organization accounts don't need this.
+
+## Making a release
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and add
+   `changelogs/<versionCode>.txt`.
+2. `./gradlew :app:bundleRelease :app:assembleRelease`
+3. Upload `app/build/outputs/bundle/release/app-release.aab` to Google Play.
+4. Put `app/build/outputs/apk/release/app-release.apk` on GitHub.
+
+This needs the signing folder, and `signing.properties=/path/to/signing.properties`
+in `local.properties`.

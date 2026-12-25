@@ -57,6 +57,10 @@ sealed interface MusicPage {
     data class AlbumPage(val id: String) : MusicPage
     data class FolderPage(val path: String) : MusicPage
     data class PlaylistPage(val id: String) : MusicPage
+    data object About : MusicPage
+
+    /** The text of a file in the "licenses" assets. */
+    data class LicensePage(val file: String) : MusicPage
 }
 
 /** What is being asked about playlists. */
