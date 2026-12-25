@@ -54,23 +54,69 @@ internal class FakeSource(val files: Map<String, ByteArray>) : MusicSource {
     override fun close() = Unit
 }
 
-internal class FakeFolder : TargetFolder {
-    val files = mutableMapOf<String, ByteArray>()
-    val folders = mutableMapOf<String, FakeFolder>()
+/** Names ignore case, as on SD cards. */
+internal class FakeFolder(
+    override val id: String = "card:",
+    private val storage: String = "card",
+    override val hasUniqueId: Boolean = true,
+) : DeviceFolder {
+    var files = sortedMapOf<String, ByteArray>(String.CASE_INSENSITIVE_ORDER)
+        private set
+    val folders = sortedMapOf<String, FakeFolder>(String.CASE_INSENSITIVE_ORDER)
+
+    /** The same files, but with another ID, as another app could offer them. */
+    fun alias(id: String): FakeFolder = FakeFolder(id, id, hasUniqueId = false).also { copy ->
+        copy.files = files
+        for ((name, folder) in folders) copy.folders[name] = folder.alias("$id/$name")
+    }
     var isFull = false
 
-    override fun entries() = (files.keys + folders.keys).mapNotNull(::find)
+    /** Loses half of what is written, without saying so. */
+    var isCutShort = false
+    var moves = 0
+
+    override fun entries() = (folders.keys + files.keys).mapNotNull(::find)
 
     override fun find(name: String) =
-        files[name]?.let { TargetEntry(name, false, it.size.toLong()) }
-            ?: folders[name]?.let { TargetEntry(name, true, 0) }
+        files.entries.firstOrNull { it.key.equals(name, true) }?.let { TargetEntry(it.key, false, it.value.size.toLong()) }
+            ?: folders.keys.firstOrNull { it.equals(name, true) }?.let { TargetEntry(it, true, 0) }
 
     override fun existingFolder(name: String) = folders[name]
 
-    override fun folder(name: String) = folders.getOrPut(name) { FakeFolder() }
+    override fun folder(name: String) = folders.getOrPut(name) { FakeFolder("$id/$name", storage) }
 
     override suspend fun writeFile(name: String, sizeBytes: Long, write: suspend (OutputStream) -> Unit) {
         if (isFull) throw StorageException(isFull = true)
-        files[name] = ByteArrayOutputStream().also { write(it) }.toByteArray()
+        check(find(name) == null) { "$name would be replaced" }
+        val content = ByteArrayOutputStream().also { write(it) }.toByteArray()
+        files[name] = if (isCutShort) content.copyOf(content.size / 2) else content
+    }
+
+    /** Called whenever a file in here is read. */
+    var onRead: (String) -> Unit = {}
+
+    override fun openFile(name: String): InputStream {
+        onRead(name)
+        return files.getValue(name).inputStream()
+    }
+
+    override fun rename(name: String, newName: String) {
+        files.remove(name)?.let { files[newName] = it } ?: folders.remove(name)?.let { folders[newName] = it }
+    }
+
+    override fun delete(name: String) {
+        files.remove(name) ?: folders.remove(name)
+    }
+
+    override fun deleteIfEmpty(name: String) {
+        if (folders[name]?.entries()?.isEmpty() == true) delete(name)
+    }
+
+    override fun moveHere(from: DeviceFolder, name: String): Boolean {
+        if (from !is FakeFolder || from.storage != storage) return false
+        check(find(name) == null) { "$name would be replaced" }
+        from.files.remove(name)?.let { files[name] = it } ?: from.folders.remove(name)?.let { folders[name] = it }
+        moves++
+        return true
     }
 }

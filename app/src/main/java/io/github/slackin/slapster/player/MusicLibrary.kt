@@ -27,7 +27,7 @@ data class Video(
     val title: String,
     val durationMs: Long,
     val isLandscape: Boolean,
-    val folder: String,
+    val path: String,
 )
 
 /** Who an album is by. */

@@ -42,12 +42,16 @@ private val musicExtensions =
     setOf("aac", "aif", "aiff", "ape", "dff", "dsf", "flac", "m4a", "mp3", "oga", "ogg", "opus", "wav", "wma", "wv")
 
 val SourceEntry.isMusic: Boolean
-    get() = !isFolder && name.substringAfterLast('.', "").lowercase() in musicExtensions
+    get() = !isFolder && isMusicFile(name)
+
+fun isMusicFile(name: String) = name.substringAfterLast('.', "").lowercase() in musicExtensions
 
 private val videoExtensions = setOf("3gp", "avi", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ts", "webm")
 
 val SourceEntry.isVideo: Boolean
-    get() = !isFolder && name.substringAfterLast('.', "").lowercase() in videoExtensions
+    get() = !isFolder && isVideoFile(name)
+
+fun isVideoFile(name: String) = name.substringAfterLast('.', "").lowercase() in videoExtensions
 
 /** The only exception a [MusicSource] throws, whatever its protocol. */
 class SourceException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {

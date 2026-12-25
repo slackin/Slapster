@@ -1,0 +1,1 @@
+New Files tab: browse the folders you pick, and move, copy, rename and delete what's in them. Moving albums from internal storage to the SD card works too, also with the screen off.

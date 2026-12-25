@@ -2,6 +2,7 @@ package io.github.slackin.slapster.transfer
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -10,6 +11,7 @@ import android.system.Os
 import android.system.OsConstants
 import io.github.slackin.slapster.source.SourceException
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.io.SyncFailedException
 import kotlinx.coroutines.CancellationException
@@ -27,13 +29,18 @@ private const val NEARLY_FULL = 1024 * 1024
 class PickedFolder private constructor(
     private val resolver: ContentResolver,
     private val uri: Uri,
-) : TargetFolder {
+) : DeviceFolder {
     private class Child(val uri: Uri, val entry: TargetEntry) {
         /** Kept once opened, because listing a folder is slow. */
         var folder: PickedFolder? = null
     }
 
     private val children: MutableMap<String, Child> by lazy(::loadChildren)
+
+    override val id: String = folderId(uri.authority.orEmpty(), DocumentsContract.getDocumentId(uri))
+
+    // Other apps can offer the device's own files too.
+    override val hasUniqueId: Boolean = uri.authority == DEVICE_STORAGE
 
     @Synchronized
     override fun entries(): List<TargetEntry> = children.values.map { it.entry }
@@ -58,7 +65,7 @@ class PickedFolder private constructor(
     override suspend fun writeFile(name: String, sizeBytes: Long, write: suspend (OutputStream) -> Unit) {
         val partName = name + PART_SUFFIX
         // Left behind if the app was killed during an earlier download.
-        synchronized(this) { children.remove(partName.lowercase()) }?.let { delete(it.uri) }
+        synchronized(this) { children.remove(partName.lowercase()) }?.let { discard(it.uri) }
 
         val part = storage { create("application/octet-stream", partName) }
         var isFinished = false
@@ -85,7 +92,7 @@ class PickedFolder private constructor(
                 }
             }
         } finally {
-            if (!isFinished) delete(part)
+            if (!isFinished) discard(part)
         }
     }
 
@@ -108,12 +115,62 @@ class PickedFolder private constructor(
         add(file, TargetEntry(name, isFolder = false, content.size.toLong()))
     }
 
+    override fun openFile(name: String): InputStream {
+        val child = child(name)?.takeUnless { it.entry.isFolder } ?: throw StorageException()
+        return storage { resolver.openInputStream(child.uri) ?: throw StorageException() }
+    }
+
     @Synchronized
-    fun deleteFile(name: String) {
-        val child = children[name.lowercase()]?.takeUnless { it.entry.isFolder } ?: return
-        storage { DocumentsContract.deleteDocument(resolver, child.uri) }
+    override fun rename(name: String, newName: String) {
+        val child = child(name) ?: throw StorageException()
+        if (name == newName) return
+        if (name.equals(newName, ignoreCase = true)) {
+            // To Android the new name is taken, by the same file, so it gets another one in between.
+            val between = generateSequence(1) { it + 1 }.map { "$newName~$it" }.first { find(it) == null }
+            rename(name, between)
+            rename(between, newName)
+            return
+        }
+        if (find(newName) != null) throw StorageException()
+        val renamed = storage { DocumentsContract.renameDocument(resolver, child.uri, newName) } ?: child.uri
+        children.remove(name.lowercase())
+        add(renamed, child.entry.copy(name = newName))
+    }
+
+    @Synchronized
+    override fun delete(name: String) {
+        val child = child(name) ?: return
+        storage { if (!DocumentsContract.deleteDocument(resolver, child.uri)) throw StorageException() }
         children.remove(name.lowercase())
     }
+
+    override fun deleteIfEmpty(name: String) {
+        // Not from memory, as this deletes whatever else is in there.
+        val isEmpty = child(name)?.let { PickedFolder(resolver, it.uri).entries().isEmpty() } ?: return
+        if (isEmpty) delete(name)
+    }
+
+    override fun moveHere(from: DeviceFolder, name: String): Boolean {
+        if (from !is PickedFolder || find(name) != null) return false
+        val child = from.child(name) ?: return false
+        val moved = try {
+            DocumentsContract.moveDocument(resolver, child.uri, from.uri, uri)
+        } catch (_: Exception) {
+            null // Providers fail with all sorts of exceptions. Copying still works then.
+        } ?: return false
+        synchronized(from) { from.children.remove(name.lowercase()) }
+        add(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getDocumentId(moved)), child.entry)
+        return true
+    }
+
+    /** The same folder, to be read again. */
+    fun reread() = PickedFolder(resolver, uri)
+
+    /** For opening a file in another app. */
+    fun uriOf(name: String): Uri? = child(name)?.uri
+
+    @Synchronized
+    private fun child(name: String): Child? = children[name.lowercase()]
 
     @Synchronized
     private fun add(uri: Uri, entry: TargetEntry) {
@@ -123,7 +180,7 @@ class PickedFolder private constructor(
     private fun create(mimeType: String, name: String): Uri =
         DocumentsContract.createDocument(resolver, uri, mimeType, name) ?: throw StorageException()
 
-    private fun delete(document: Uri) {
+    private fun discard(document: Uri) {
         try {
             DocumentsContract.deleteDocument(resolver, document)
         } catch (_: Exception) {
@@ -178,4 +235,24 @@ private inline fun <T> storage(action: () -> T): T = try {
     val isFull = generateSequence<Throwable>(e) { it.cause }
         .any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
     throw StorageException(isFull, e)
+}
+
+/**
+ * An ID that is the same for the same folder. The device's storage ignores case, so an
+ * ID from before a folder was renamed can still work, and "home" is another name for Documents.
+ */
+internal fun folderId(authority: String, documentId: String): String {
+    if (authority != DEVICE_STORAGE) return "$authority/$documentId"
+    val id = documentId.lowercase()
+    return if (id.startsWith("home:")) "$INTERNAL_VOLUME:documents/${id.substringAfter(':')}".trimEnd('/') else id
+}
+
+/** The path of a folder the user picked, if it is on the device's own storage. */
+fun devicePath(tree: Uri): String? {
+    if (tree.authority != DEVICE_STORAGE) return null
+    val id = DocumentsContract.getTreeDocumentId(tree)
+    val volume = id.substringBefore(':')
+    @Suppress("DEPRECATION") // Only to compare paths and write them in playlists, not to open files.
+    val storage = if (volume == INTERNAL_VOLUME) Environment.getExternalStorageDirectory().path else "/storage/$volume"
+    return "$storage/${id.substringAfter(':')}".trimEnd('/')
 }

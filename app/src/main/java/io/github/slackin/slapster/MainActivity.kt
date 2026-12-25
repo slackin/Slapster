@@ -1,6 +1,7 @@
 package io.github.slackin.slapster
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
@@ -67,6 +68,7 @@ import io.github.slackin.slapster.ui.ChooseFolderDialog
 import io.github.slackin.slapster.ui.DownloadDialog
 import io.github.slackin.slapster.ui.DownloadsBar
 import io.github.slackin.slapster.ui.DownloadsScreen
+import io.github.slackin.slapster.ui.FilesScreen
 import io.github.slackin.slapster.ui.FolderChooserScreen
 import io.github.slackin.slapster.ui.LoginScreen
 import io.github.slackin.slapster.ui.MiniPlayer
@@ -78,11 +80,13 @@ import io.github.slackin.slapster.ui.VideoPlayerScreen
 import io.github.slackin.slapster.ui.VideosScreen
 import io.github.slackin.slapster.ui.WhatsNewDialog
 import io.github.slackin.slapster.ui.art
+import io.github.slackin.slapster.ui.folderOnStorage
 import io.github.slackin.slapster.ui.suggestedDownloadFolder
 
 private enum class AppTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     MUSIC(R.string.music, R.drawable.ic_music),
     VIDEOS(R.string.videos, R.drawable.ic_video),
+    FILES(R.string.files, R.drawable.ic_folder),
     SERVERS(R.string.servers, R.drawable.ic_server),
 }
 
@@ -128,7 +132,9 @@ private fun App(player: PlayerViewModel) {
     val state by player.state.collectAsStateWithLifecycle()
     val library by player.library.collectAsStateWithLifecycle()
     val settings = (LocalContext.current.applicationContext as SlapsterApplication).settings
-    var tab by rememberSaveable { mutableStateOf(AppTab.entries.getOrElse(settings.lastTab) { AppTab.MUSIC }) }
+    var tab by rememberSaveable {
+        mutableStateOf(AppTab.entries.firstOrNull { it.name == settings.lastTab } ?: AppTab.MUSIC)
+    }
     val screenStates = rememberSaveableStateHolder()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { player.checkAccess() }
 
@@ -178,6 +184,7 @@ private fun App(player: PlayerViewModel) {
             } else {
                 AskForAccess(MediaKind.VIDEO, player::checkAccess, content)
             }
+            AppTab.FILES -> FilesTab(screenStates, player::playFiles, content)
             AppTab.SERVERS -> Box(content) { ServersTab(screenStates, player::playFromServer) }
         }
         // There's no room for these above the keyboard on a small screen.
@@ -187,7 +194,7 @@ private fun App(player: PlayerViewModel) {
                 // Tapping Music again goes back to the start of it.
                 if (it == tab && it == AppTab.MUSIC) player.goHome()
                 tab = it
-                settings.lastTab = it.ordinal
+                settings.lastTab = it.name
             }
         }
     }
@@ -234,6 +241,45 @@ private fun AskForAccess(kind: MediaKind, onAnswer: () -> Unit, modifier: Modifi
         Text(stringResource(if (kind == MediaKind.MUSIC) R.string.allow_music else R.string.allow_videos))
         Button({ request.launch(permission) }) { Text(stringResource(R.string.allow_access)) }
     }
+}
+
+/** Browsing and rearranging the files on the device. */
+@Composable
+private fun FilesTab(
+    folderStates: SaveableStateHolder,
+    onPlay: (songs: List<String>, startAt: String) -> Boolean,
+    modifier: Modifier = Modifier,
+    model: FilesViewModel = viewModel(),
+) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val job by model.job.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), model::locationPicked)
+
+    // Files may have changed while another tab or app was open.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.refresh() }
+    LaunchedEffect(state.notice) {
+        state.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        model.noticeShown()
+    }
+    BackHandler(enabled = state.path != null, onBack = model::back)
+    FilesScreen(
+        state,
+        job,
+        model,
+        folderStates,
+        onOpen = { entry ->
+            model.open(entry, onPlay)?.let {
+                try {
+                    context.startActivity(it)
+                } catch (_: ActivityNotFoundException) {
+                    model.notify(R.string.no_app_for_file)
+                }
+            }
+        },
+        onAddLocation = { folderPicker.launch(folderOnStorage(context, "")) },
+        modifier,
+    )
 }
 
 /** Browsing servers and downloading from them. */

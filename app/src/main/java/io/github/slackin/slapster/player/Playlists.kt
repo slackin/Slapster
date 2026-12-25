@@ -1,13 +1,9 @@
 package io.github.slackin.slapster.player
 
 import android.content.Context
-import android.net.Uri
-import android.os.Environment
-import android.provider.DocumentsContract
 import io.github.slackin.slapster.Settings
-import io.github.slackin.slapster.transfer.DEVICE_STORAGE
-import io.github.slackin.slapster.transfer.INTERNAL_VOLUME
 import io.github.slackin.slapster.transfer.PickedFolder
+import io.github.slackin.slapster.transfer.devicePath
 import io.github.slackin.slapster.transfer.safeFileName
 
 private const val FOLDER = "Playlists"
@@ -80,13 +76,13 @@ class Playlists(private val context: Context, private val settings: Settings, pr
         if (safeFileName(name) == playlist.name) return
         val newName = files.freeName(name, except = playlist.name)
         // On storage that ignores case, the old name can be the same file.
-        if (newName.equals(playlist.name, ignoreCase = true)) files.deleteFile(playlist.name + EXTENSION)
+        if (newName.equals(playlist.name, ignoreCase = true)) files.delete(playlist.name + EXTENSION)
         files.write(newName + EXTENSION, content)
-        if (!newName.equals(playlist.name, ignoreCase = true)) files.deleteFile(playlist.name + EXTENSION)
+        if (!newName.equals(playlist.name, ignoreCase = true)) files.delete(playlist.name + EXTENSION)
     }
 
     fun delete(playlist: Playlist) {
-        ownFolder(create = false)?.deleteFile(playlist.name + EXTENSION)
+        ownFolder(create = false)?.delete(playlist.name + EXTENSION)
     }
 
     /** [name], or "name (2)" and so on if there already is one. */
@@ -99,15 +95,5 @@ class Playlists(private val context: Context, private val settings: Settings, pr
         return if (create) root.folder(FOLDER) else root.existingFolder(FOLDER)
     }
 
-    private fun folderPath(): String? = settings.downloadFolder?.let(::pathOf)?.let { "$it/$FOLDER" }
-}
-
-/** The path of a folder the user picked, if it is on the device's own storage. */
-private fun pathOf(tree: Uri): String? {
-    if (tree.authority != DEVICE_STORAGE) return null
-    val id = DocumentsContract.getTreeDocumentId(tree)
-    val volume = id.substringBefore(':')
-    @Suppress("DEPRECATION") // Only used to write playlist paths, not to open files.
-    val storage = if (volume == INTERNAL_VOLUME) Environment.getExternalStorageDirectory().path else "/storage/$volume"
-    return "$storage/${id.substringAfter(':')}".trimEnd('/')
+    private fun folderPath(): String? = settings.downloadFolder?.let(::devicePath)?.let { "$it/$FOLDER" }
 }

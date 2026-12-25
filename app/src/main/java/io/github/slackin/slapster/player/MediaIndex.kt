@@ -88,7 +88,7 @@ class MediaIndex(private val context: Context) {
                 title = row.getString(1).orEmpty(),
                 durationMs = row.getLong(2),
                 isLandscape = row.getInt(3) >= row.getInt(4),
-                folder = folderOf(row.getString(5).orEmpty()),
+                path = row.getString(5).orEmpty(),
             )
         }.sortedBy { it.title.lowercase() }
     }

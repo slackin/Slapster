@@ -14,6 +14,9 @@ Plays the music and videos on the device: library by artist, album, song, folder
 and playlist, search, queue, shuffle, repeat, equalizer, sleep timer, and
 background and headset control.
 
+Manages the files in the folders the user picks: browse, move, copy, rename,
+delete, and create folders.
+
 Not built: subtitles from separate files, NFS version 4, and matching DLNA files
 with ones that were downloaded another way, as DLNA doesn't give file names.
 Keep this section current.
@@ -36,6 +39,13 @@ Keep this section current.
   or put them in saved instance state.
 - Downloads go to a folder the user picks with Android's folder picker. It is
   the only way to write every file type to an SD card on all supported versions.
+- The Files tab also only works in folders the user picks, not with "All files
+  access", which Google Play reserves for real file managers.
+- Moving, copying and deleting go through `FileOperations`. It never replaces a
+  file, and deletes an original only after its copy is complete. A folder that was
+  moved is only deleted after looking again that it's empty, because deleting a
+  folder on Android takes everything in it along, such as a new download.
+- `DownloadService` keeps the app awake for both downloads and file changes.
 - Downloads never replace or delete existing files. A file is written as
   "name.part", synced, then renamed, because Android can report a full card only
   when syncing.
@@ -79,9 +89,11 @@ Keep this section current.
 ## Main target: STAR 1
 
 - Android 12 (API 31), arm64, 2.7 GB RAM, no root.
-- MediaTek's DuraSpeed stops apps from being started in the background, so a
-  headset's Play button can't start the app once it is closed. It works on
-  standard Android.
+- A headset's Play button starts the app after it was closed, but not right after
+  installing it over USB. Open it once first.
+- The owner's player has about 30 unused system apps turned off, and location and
+  background scanning. If something odd happens there, that's worth checking:
+  `adb shell pm list packages -d`.
 - 480x800 screen at 210 dpi (about 366x610 dp), so layouts must be compact.
 - Music lives in `Music` on an exFAT SD card. Get the card's location from
   Android, never a fixed path: its ID differs per card.

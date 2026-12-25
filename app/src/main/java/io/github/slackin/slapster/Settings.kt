@@ -19,7 +19,7 @@ data class DefaultFolder(val server: Server, val folders: List<Folder>)
 
 private const val DEFAULT_FOLDER = "default-folder"
 private const val DOWNLOAD_FOLDER = "download-folder"
-private const val LAST_TAB = "last-tab"
+private const val LAST_TAB = "last-tab-name"
 private const val READ_WRITE =
     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -27,10 +27,10 @@ class Settings(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
 
-    /** The tab to open the app on. */
-    var lastTab: Int
-        get() = preferences.getInt(LAST_TAB, 0)
-        set(value) = preferences.edit { putInt(LAST_TAB, value) }
+    /** The name of the tab to open the app on. */
+    var lastTab: String?
+        get() = preferences.getString(LAST_TAB, null)
+        set(value) = preferences.edit { putString(LAST_TAB, value) }
 
     var defaultFolder: DefaultFolder?
         get() = preferences.getString(DEFAULT_FOLDER, null)?.let(::parseDefaultFolder)
@@ -46,12 +46,20 @@ class Settings(context: Context) {
         }
 
     fun setDownloadFolder(uri: Uri) {
-        resolver.takePersistableUriPermission(uri, READ_WRITE)
-        resolver.persistedUriPermissions
-            .filter { it.uri != uri }
-            .forEach { resolver.releasePersistableUriPermission(it.uri, READ_WRITE) }
+        addLocation(uri)
         preferences.edit { putString(DOWNLOAD_FOLDER, uri.toString()) }
     }
+
+    /** The folders that the user lets the app manage, with the download folder first. */
+    val locations: List<Uri>
+        get() = resolver.persistedUriPermissions
+            .filter { it.isWritePermission }
+            .sortedWith(compareBy({ it.uri != downloadFolder }, { it.persistedTime }))
+            .map { it.uri }
+
+    fun addLocation(uri: Uri) = resolver.takePersistableUriPermission(uri, READ_WRITE)
+
+    fun removeLocation(uri: Uri) = resolver.releasePersistableUriPermission(uri, READ_WRITE)
 }
 
 private fun DefaultFolder.toJson(): String = server.toJson()

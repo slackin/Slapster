@@ -2,6 +2,7 @@ package io.github.slackin.slapster
 
 import android.app.Application
 import io.github.slackin.slapster.discovery.LocalNetwork
+import io.github.slackin.slapster.files.FileJobs
 import io.github.slackin.slapster.login.SavedLogins
 import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.player.MediaIndex
@@ -38,6 +39,7 @@ class SlapsterApplication : Application() {
 
     /** For playing straight from servers. Browsing and downloading have connections of their own. */
     val serverConnections by lazy { ServerConnections(logins, beforeConnect = { network.use() }) }
+    val fileJobs by lazy { FileJobs(this, background) }
     val downloads by lazy {
         DownloadQueue(this, settings, network, logins, DownloadStore(File(filesDir, "downloads.json")), background)
     }

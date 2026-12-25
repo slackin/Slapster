@@ -66,7 +66,9 @@ functionality, encrypted in transit: no.
 > network. The user starts each download by tapping the download button. Albums can
 > take minutes, and the user expects them to finish with the screen off. If the
 > system stopped it, files would be missing. A notification shows the progress, and
-> downloads can be cancelled in the app at any time.
+> downloads can be cancelled in the app at any time. Moving or copying files between
+> internal storage and an SD card, which the user starts in the Files tab, uses it in
+> the same way.
 
 **Foreground service: media playback**, use case "Audio or video playback":
 

@@ -1,6 +1,7 @@
 package io.github.slackin.slapster
 
 import androidx.annotation.StringRes
+import io.github.slackin.slapster.files.FileJob
 import io.github.slackin.slapster.source.SourceException.Reason
 
 @get:StringRes
@@ -17,4 +18,12 @@ val Reason.message: Int
         Reason.NOT_FOUND -> R.string.error_not_found
         Reason.FILE_CHANGED -> R.string.error_file_changed
         Reason.SERVER_ERROR -> R.string.error_server
+    }
+
+/** What is being done, such as "Moving". */
+@get:StringRes
+val FileJob.title: Int
+    get() = when (this) {
+        is FileJob.Delete -> R.string.deleting
+        is FileJob.Transfer -> if (isMove) R.string.moving else R.string.copying
     }

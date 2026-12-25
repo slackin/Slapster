@@ -14,11 +14,15 @@ import android.os.PowerManager
 import io.github.slackin.slapster.MainActivity
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.SlapsterApplication
+import io.github.slackin.slapster.files.FileJobState
+import io.github.slackin.slapster.files.FileJobs
+import io.github.slackin.slapster.title
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 private const val CHANNEL = "downloads"
@@ -26,13 +30,28 @@ private const val NOTIFICATION_ID = 1
 private const val LOCK_TAG = "slapster:download"
 private const val NOTIFICATION_INTERVAL_MS = 1_000L
 
-/** Keeps the app, processor and Wi-Fi awake while [DownloadQueue] has work to do. */
+/**
+ * Runs [DownloadQueue], and keeps the app, processor and Wi-Fi awake while it or
+ * [FileJobs] has work to do.
+ */
 class DownloadService : Service() {
     private val scope = MainScope()
     private val queue by lazy { (application as SlapsterApplication).downloads }
+    private val files by lazy { (application as SlapsterApplication).fileJobs }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
-    private var worker: Job? = null
+    private var downloads: Job? = null
+    private var fileJob: Job? = null
+    private var updates: Job? = null
     private var lastStartId = 0
+
+    private val processorLock by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, LOCK_TAG)
+    }
+
+    @Suppress("DEPRECATION") // The newer Wi-Fi mode only works while the screen is on.
+    private val wifiLock by lazy {
+        getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOCK_TAG)
+    }
 
     override fun onBind(intent: Intent?) = null
 
@@ -41,7 +60,7 @@ class DownloadService : Service() {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW),
         )
-        val notification = notification(queue.items.value)
+        val notification = notification()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -54,7 +73,27 @@ class DownloadService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (worker?.isActive != true) worker = scope.launch { work() }
+        stayAwake(true)
+        if (updates?.isActive != true) {
+            updates = scope.launch {
+                merge(queue.items, files.state).conflate().collect {
+                    notifications.notify(NOTIFICATION_ID, notification())
+                    delay(NOTIFICATION_INTERVAL_MS)
+                }
+            }
+        }
+        if (downloads?.isActive != true) {
+            downloads = scope.launch {
+                queue.run()
+                stopUnless(fileJob)
+            }
+        }
+        if (fileJob?.isActive != true) {
+            fileJob = scope.launch {
+                files.waitUntilDone()
+                stopUnless(downloads)
+            }
+        }
         return START_STICKY
     }
 
@@ -63,47 +102,40 @@ class DownloadService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        stayAwake(false)
         queue.stopped()
     }
 
-    private suspend fun work() {
-        withDeviceAwake {
-            coroutineScope {
-                val updates = launch {
-                    queue.items.collect {
-                        notifications.notify(NOTIFICATION_ID, notification(it))
-                        delay(NOTIFICATION_INTERVAL_MS)
-                    }
-                }
-                queue.run()
-                updates.cancel()
-            }
-        }
+    /** Called when one kind of work is done. The [other] kind may still be going on. */
+    private fun stopUnless(other: Job?) {
+        if (other?.isActive == true) return
+        updates?.cancel()
+        stayAwake(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        // Does nothing if another download was added in the meantime.
+        // Does nothing if more work was added in the meantime.
         stopSelf(lastStartId)
     }
 
-    @Suppress("DEPRECATION") // The newer Wi-Fi mode only works while the screen is on.
-    private suspend fun withDeviceAwake(action: suspend () -> Unit) {
-        val processor = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, LOCK_TAG)
-        val wifi = getSystemService(WifiManager::class.java)
-            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, LOCK_TAG)
-        processor.acquire()
-        wifi.acquire()
-        try {
-            action()
-        } finally {
-            wifi.release()
-            processor.release()
+    private fun stayAwake(isAwake: Boolean) {
+        if (isAwake == processorLock.isHeld) return
+        if (isAwake) {
+            processorLock.acquire()
+            wifiLock.acquire()
+        } else {
+            wifiLock.release()
+            processorLock.release()
         }
     }
 
-    private fun notification(items: List<DownloadItem>): Notification {
+    private fun notification(): Notification {
+        val job = files.state.value as? FileJobState.Running
+        val items = queue.items.value
         val current = items.firstOrNull { it.status is DownloadStatus.Running }
             ?: items.firstOrNull { it.status.isActive }
-        val progress = (current?.status as? DownloadStatus.Running)?.progress
+        val download = (current?.status as? DownloadStatus.Running)?.progress
+        val done = job?.progress?.filesDone ?: download?.filesDone ?: 0
+        val total = job?.progress?.filesTotal ?: download?.filesTotal ?: 0
+        val fraction = job?.progress?.fraction ?: download?.fraction ?: 0f
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -111,13 +143,12 @@ class DownloadService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(current?.request?.entry?.name ?: getString(R.string.downloads))
-            .setContentText(
-                progress?.let { getString(R.string.files_of, it.filesDone, it.filesTotal) }
-                    ?: getString(R.string.preparing),
+            .setSmallIcon(if (job == null) R.drawable.ic_download else R.drawable.ic_folder)
+            .setContentTitle(
+                job?.let { getString(it.job.title) } ?: current?.request?.entry?.name ?: getString(R.string.downloads),
             )
-            .setProgress(100, progress?.percent ?: 0, progress == null)
+            .setContentText(getString(if (total > 0) R.string.files_of else R.string.preparing, done, total))
+            .setProgress(100, (fraction * 100).toInt(), total == 0)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -133,5 +164,3 @@ class DownloadService : Service() {
 
 val DownloadProgress.fraction: Float
     get() = if (bytesTotal > 0) bytesDone.toFloat() / bytesTotal else 0f
-
-val DownloadProgress.percent: Int get() = (fraction * 100).toInt()

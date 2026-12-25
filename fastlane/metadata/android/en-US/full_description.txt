@@ -16,6 +16,11 @@ PLAY IT ANYWHERE
 • Plays FLAC, MP3, AAC, Ogg, Opus, WAV and more, and films with Dolby Digital or DTS sound
 • Playlists are ordinary files that also work in other players
 
+KEEP YOUR FILES TIDY
+• Move, copy, rename and delete files and folders, and make new ones
+• Free up internal storage by moving albums to the SD card
+• Nothing is ever replaced: you choose to keep both, skip, or combine folders
+
 MADE FOR SMALL SCREENS TOO
 Slapster works well on dedicated music players with little screens and big SD cards, not just on phones.
 

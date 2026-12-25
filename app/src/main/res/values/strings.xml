@@ -9,6 +9,7 @@
     <string name="music">Music</string>
     <string name="videos">Videos</string>
     <string name="servers">Servers</string>
+    <string name="files">Files</string>
     <string name="allow_music">Slapster needs your permission to find and play the music on this device.</string>
     <string name="allow_videos">Slapster needs your permission to find and play the videos on this device.</string>
     <string name="allow_access">Allow access</string>
@@ -38,7 +39,7 @@
     <string name="rename">Rename</string>
     <string name="delete">Delete</string>
     <string name="delete_playlist">Delete playlist</string>
-    <string name="delete_playlist_text">Delete "%1$s"? The songs in it stay on the device.</string>
+    <string name="delete_playlist_text">Delete \"%1$s\"? The songs in it stay on the device.</string>
     <plurals name="songs_missing">
         <item quantity="one">%1$d song isn\'t on this device</item>
         <item quantity="other">%1$d songs aren\'t on this device</item>
@@ -93,6 +94,55 @@
     <string name="error_cannot_play">This file can\'t be played.</string>
     <string name="error_no_picture">This device can\'t show this video\'s picture format.</string>
     <string name="error_no_sound">This device can\'t play this video\'s sound format.</string>
+
+    <string name="add_location">Add a folder</string>
+    <string name="add_location_text">Slapster can manage the folders you pick, and everything in them. Android doesn\'t allow picking a whole card, or Download.</string>
+    <string name="save_folder">Save folder</string>
+    <string name="remove_location">Remove from this list</string>
+    <string name="select">Select</string>
+    <string name="select_all">Select all</string>
+    <string name="selected">selected</string>
+    <string name="copy">Copy</string>
+    <string name="move">Move</string>
+    <string name="copy_here">Copy here</string>
+    <string name="move_here">Move here</string>
+    <string name="open_target">Open the folder where this should go</string>
+    <string name="new_name">New name</string>
+    <plurals name="item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="delete_question">Delete \"%1$s\"?</string>
+    <string name="delete_several">Delete %1$s?</string>
+    <string name="delete_warning">This can\'t be undone.</string>
+    <plurals name="files_and_size">
+        <item quantity="one">%1$d file, %2$s</item>
+        <item quantity="other">%1$d files, %2$s</item>
+    </plurals>
+    <string name="conflict_title">Already there</string>
+    <string name="conflict_one">This folder already has something called \"%1$s\". Nothing will be replaced.</string>
+    <plurals name="conflict_several">
+        <item quantity="one">%1$d name is already used in this folder. Nothing will be replaced.</item>
+        <item quantity="other">%1$d names are already used in this folder. Nothing will be replaced.</item>
+    </plurals>
+    <string name="combine_folders">Combine folders, keep different files</string>
+    <string name="keep_both">Keep both, with a number</string>
+    <string name="skip_taken">Skip those</string>
+    <string name="moving">Moving</string>
+    <string name="copying">Copying</string>
+    <string name="deleting">Deleting</string>
+    <plurals name="items_skipped">
+        <item quantity="one">%1$d item was skipped, and is still where it was</item>
+        <item quantity="other">%1$d items were skipped, and are still where they were</item>
+    </plurals>
+    <string name="name_taken">That name is already used here</string>
+    <string name="already_here">It\'s already in this folder</string>
+    <string name="into_itself">A folder can\'t go inside itself</string>
+    <string name="files_busy">Wait until the last change is done</string>
+    <string name="no_app_for_file">No app on this device can open this file</string>
+    <string name="error_folder">This folder can\'t be opened. It may have been moved or deleted, or the SD card isn\'t in.</string>
+    <string name="error_files">That couldn\'t be finished. What wasn\'t done is still where it was. Check that the SD card is in, then try again.</string>
+    <string name="error_files_full">There isn\'t enough space left there. What didn\'t fit is still where it was.</string>
 
     <string name="servers_title">Music servers</string>
     <string name="scan_again">Scan again</string>
@@ -204,7 +254,7 @@
     <string name="error_account_blocked">The server says this account is disabled, locked or restricted.</string>
     <string name="error_unreachable">Couldn\'t connect. Check that the server is on and that you\'re on its Wi-Fi network.</string>
     <string name="error_shares_hidden">Logged in, but the server won\'t list its shared folders.</string>
-    <string name="error_nfs_refused">The server refused the connection. NFS servers only accept apps if the shared folder has the "insecure" option in /etc/exports.</string>
+    <string name="error_nfs_refused">The server refused the connection. NFS servers only accept apps if the shared folder has the \"insecure\" option in /etc/exports.</string>
     <string name="error_nfs_version">This server doesn\'t offer NFS version 3, which Slapster needs.</string>
     <string name="error_access_denied">You don\'t have permission to open this.</string>
     <string name="error_not_found">This isn\'t on the server any more.</string>

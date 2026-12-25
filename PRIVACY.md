@@ -14,7 +14,7 @@ analytics or trackers, and its developers never receive any data from it.
   encrypted with a key that can't leave the device, and aren't included in backups.
 
 Uninstalling Slapster removes all of this, except for downloaded files and
-playlists, which are ordinary files in the folder you chose.
+playlists, which are ordinary files in the folders you chose.
 
 ## What it sends over the network
 
@@ -37,7 +37,9 @@ like many things on a home network, they aren't encrypted.
 | Network access | To reach your servers |
 | Running in the background, keeping the device awake | To finish downloads and keep playing with the screen off |
 
-Slapster can only write to the folder you pick for downloads and playlists.
+Slapster can only change files in the folders you pick: the one for downloads and
+playlists, and any you add in the Files tab. It only moves, copies, renames or
+deletes your files when you ask it to.
 
 ## Children
 

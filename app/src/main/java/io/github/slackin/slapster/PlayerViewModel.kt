@@ -313,6 +313,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Plays a video, or a song and the other [songs] in its folder. Returns false if Android hasn't found it. */
+    fun playFiles(songs: List<String>, startAt: String): Boolean {
+        val video = _library.value.videos?.firstOrNull { it.path.equals(startAt, ignoreCase = true) }
+        if (video != null) {
+            playVideo(video)
+            return true
+        }
+        val found = songs.mapNotNull { _library.value.music?.songAt(it) }
+        val first = found.indexOfFirst { it.path.equals(startAt, ignoreCase = true) }
+        if (first >= 0) play(found, first)
+        return first >= 0
+    }
+
     private fun onDevice(file: SourceEntry): Song? =
         _library.value.music?.songsNamed(safeFileName(file.name))?.firstOrNull { it.sizeBytes == file.sizeBytes }
 

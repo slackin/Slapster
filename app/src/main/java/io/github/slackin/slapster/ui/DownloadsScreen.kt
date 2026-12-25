@@ -162,12 +162,12 @@ internal fun downloadFolderPath(tree: Uri): List<String> {
 }
 
 /** Where the folder picker starts: Music on the SD card, or on internal storage without one. */
-fun suggestedDownloadFolder(context: Context): Uri {
+fun suggestedDownloadFolder(context: Context): Uri = folderOnStorage(context, Environment.DIRECTORY_MUSIC)
+
+/** A folder on the SD card, or on internal storage without one. */
+fun folderOnStorage(context: Context, path: String): Uri {
     val sdCard = context.getSystemService(StorageManager::class.java).storageVolumes
         .firstOrNull { it.isRemovable && it.state == Environment.MEDIA_MOUNTED }
         ?.uuid
-    return DocumentsContract.buildDocumentUri(
-        DEVICE_STORAGE,
-        "${sdCard ?: INTERNAL_VOLUME}:${Environment.DIRECTORY_MUSIC}",
-    )
+    return DocumentsContract.buildDocumentUri(DEVICE_STORAGE, "${sdCard ?: INTERNAL_VOLUME}:$path")
 }
