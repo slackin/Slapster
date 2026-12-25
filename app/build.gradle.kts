@@ -11,13 +11,21 @@ android {
         applicationId = "io.github.slackin.slapster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+        }
+        // For everyday use on a device. It installs over the debug build and keeps
+        // its data, but runs much faster, which saves a lot of battery.
+        create("daily") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -44,6 +52,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
+    // Made by scripts/build-ffmpeg-decoder.sh.
+    implementation(files("libs/media3-decoder-ffmpeg.aar"))
     implementation(libs.smbj)
     implementation(libs.smbj.rpc)
 

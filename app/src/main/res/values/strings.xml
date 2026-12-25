@@ -6,6 +6,52 @@
     <string name="cancel">Cancel</string>
     <string name="try_again">Try again</string>
 
+    <string name="music">Music</string>
+    <string name="videos">Videos</string>
+    <string name="servers">Servers</string>
+    <string name="allow_music">Slapster needs your permission to find and play the music on this device.</string>
+    <string name="allow_videos">Slapster needs your permission to find and play the videos on this device.</string>
+    <string name="allow_access">Allow access</string>
+
+    <string name="artists">Artists</string>
+    <string name="albums">Albums</string>
+    <string name="songs">Songs</string>
+    <string name="folders">Folders</string>
+    <string name="main_folder">Main folder</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="unknown_album">Unknown album</string>
+    <string name="various_artists">Various artists</string>
+    <string name="no_music">No music on this device yet. Get some from your server in the Servers tab.</string>
+    <string name="no_videos">No videos on this device yet. Get some from your server in the Servers tab.</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Song, artist or album</string>
+    <string name="nothing_found">Nothing found.</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+
+    <string name="now_playing">Now playing</string>
+    <string name="queue">Queue</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat_off">Repeat is off</string>
+    <string name="repeat_all">Repeating the queue</string>
+    <string name="repeat_one">Repeating this song</string>
+    <string name="play_next">Play next</string>
+    <string name="add_to_queue">Add to queue</string>
+    <string name="error_file_gone">This file is no longer on the device.</string>
+    <string name="error_cannot_play">This file can\'t be played.</string>
+    <string name="error_no_picture">This device can\'t show this video\'s picture format.</string>
+    <string name="error_no_sound">This device can\'t play this video\'s sound format.</string>
+
     <string name="servers_title">Music servers</string>
     <string name="scan_again">Scan again</string>
     <string name="scanning">Scanning…</string>
@@ -24,7 +70,7 @@
 
     <string name="set_default">Open here by default</string>
     <string name="clear_default">Stop opening here by default</string>
-    <string name="default_set">Slapster will open here from now on</string>
+    <string name="default_set">The Servers tab will open here from now on</string>
     <string name="default_cleared">No longer the default folder</string>
     <string name="download_folder">Download this folder</string>
     <string name="refresh">Refresh</string>

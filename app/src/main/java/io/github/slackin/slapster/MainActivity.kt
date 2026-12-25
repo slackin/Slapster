@@ -1,33 +1,64 @@
 package io.github.slackin.slapster
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.slackin.slapster.player.MediaIndex
+import io.github.slackin.slapster.player.MediaKind
 import io.github.slackin.slapster.ui.BrowserActions
 import io.github.slackin.slapster.ui.BrowserScreen
 import io.github.slackin.slapster.ui.ChooseFolderDialog
@@ -36,29 +67,154 @@ import io.github.slackin.slapster.ui.DownloadsBar
 import io.github.slackin.slapster.ui.DownloadsScreen
 import io.github.slackin.slapster.ui.FolderChooserScreen
 import io.github.slackin.slapster.ui.LoginScreen
+import io.github.slackin.slapster.ui.MiniPlayer
+import io.github.slackin.slapster.ui.MusicScreen
+import io.github.slackin.slapster.ui.NowPlayingScreen
 import io.github.slackin.slapster.ui.ServersScreen
+import io.github.slackin.slapster.ui.VideoPlayerScreen
+import io.github.slackin.slapster.ui.VideosScreen
+import io.github.slackin.slapster.ui.art
 import io.github.slackin.slapster.ui.suggestedDownloadFolder
 
+private enum class AppTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+    MUSIC(R.string.music, R.drawable.ic_music),
+    VIDEOS(R.string.videos, R.drawable.ic_video),
+    SERVERS(R.string.servers, R.drawable.ic_server),
+}
+
 class MainActivity : ComponentActivity() {
+    private val player: PlayerViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The app is always dark, so the system bars need light icons.
         val barStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        // Android remembers a film's orientation even if the app was closed during it.
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        if (savedInstanceState == null) showPlayerIfAsked(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { App() }
+                Surface(Modifier.fillMaxSize()) { App(player) }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showPlayerIfAsked(intent)
+    }
+
+    private fun showPlayerIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(SHOW_PLAYER, false)) player.showFullScreen(true)
+    }
+
+    companion object {
+        /** Set when the user taps the playback notification. */
+        const val SHOW_PLAYER = "show-player"
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun App(player: PlayerViewModel) {
+    val state by player.state.collectAsStateWithLifecycle()
+    val library by player.library.collectAsStateWithLifecycle()
+    val settings = (LocalContext.current.applicationContext as SlapsterApplication).settings
+    var tab by rememberSaveable { mutableStateOf(AppTab.entries.getOrElse(settings.lastTab) { AppTab.MUSIC }) }
+    val screenStates = rememberSaveableStateHolder()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { player.checkAccess() }
+
+    val video = state.video
+    if (video != null) {
+        VideoPlayerScreen(video, state, player)
+        return
+    }
+    val art = state.songId?.let { library.music?.song(it) }?.art
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val content = Modifier.weight(1f)
+        if (state.isFullScreen) {
+            NowPlayingScreen(state, art, player, content)
+            return@Column
+        }
+        when (tab) {
+            AppTab.MUSIC -> {
+                BackHandler(enabled = library.pages.size > 1, onBack = player::closePage)
+                if (library.canReadMusic) {
+                    MusicScreen(library, state.songId, player, screenStates, content)
+                } else {
+                    AskForAccess(MediaKind.MUSIC, player::checkAccess, content)
+                }
+            }
+            AppTab.VIDEOS -> if (library.canReadVideos) {
+                VideosScreen(library.videos, player, content)
+            } else {
+                AskForAccess(MediaKind.VIDEO, player::checkAccess, content)
+            }
+            AppTab.SERVERS -> Box(content) { ServersTab(folderStates = screenStates) }
+        }
+        // There's no room for these above the keyboard on a small screen.
+        if (!WindowInsets.isImeVisible) {
+            MiniPlayer(state, art, player)
+            TabBar(tab) {
+                // Tapping Music again goes back to the start of it.
+                if (it == tab && it == AppTab.MUSIC) player.goHome()
+                tab = it
+                settings.lastTab = it.ordinal
             }
         }
     }
 }
 
 @Composable
-private fun App(model: AppViewModel = viewModel()) {
+private fun TabBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.selectableGroup()) {
+            for (tab in AppTab.entries) {
+                val color = if (tab == selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Column(
+                    Modifier.weight(1f)
+                        .selectable(tab == selected, role = Role.Tab) { onSelect(tab) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(painterResource(tab.icon), null, tint = color)
+                    Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, color = color)
+                }
+            }
+        }
+    }
+}
+
+/** Explains why the app needs to read music or videos, and asks. */
+@Composable
+private fun AskForAccess(kind: MediaKind, onAnswer: () -> Unit, modifier: Modifier = Modifier) {
+    val activity = LocalActivity.current
+    val permission = MediaIndex.permissionFor(kind)
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isAllowed ->
+        // After two refusals Android stops asking, and only its settings can change it.
+        if (!isAllowed && activity?.shouldShowRequestPermissionRationale(permission) == false) {
+            val app = Uri.fromParts("package", activity.packageName, null)
+            activity.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+        }
+        onAnswer()
+    }
+    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(if (kind == MediaKind.MUSIC) R.string.allow_music else R.string.allow_videos))
+        Button({ request.launch(permission) }) { Text(stringResource(R.string.allow_access)) }
+    }
+}
+
+/** Browsing servers and downloading from them. */
+@Composable
+private fun ServersTab(folderStates: SaveableStateHolder, model: AppViewModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val folderStates = rememberSaveableStateHolder()
     val folderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
         model::downloadFolderPicked,
@@ -87,7 +243,7 @@ private fun App(model: AppViewModel = viewModel()) {
         ChooseFolderDialog(onChoose = pickFolder, onCancel = model::cancelDownloadFolder)
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize()) {
         val chooser = choice?.chooser
         if (chooser != null && downloadFolder != null) {
             FolderChooserScreen(

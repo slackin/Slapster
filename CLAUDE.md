@@ -1,14 +1,19 @@
 # Slapster
 
-An Android app that runs on a music player, browses the music on local
-network servers and downloads it to the player's storage.
+An Android app that runs on a music player. It browses the music on local
+network servers, downloads it to the player's storage, and plays it.
 
 ## Status
 
 Works, for SMB servers: scanning the network, logging in, browsing, a default
 server and folder that opens on launch, downloading files or whole folders in
 the background, and marking what is already on the device. NFS and DLNA servers are found by the scan but can't be used
-yet. The download queue is in memory only. Keep this section current.
+yet. The download queue is in memory only.
+
+Plays the music and videos on the device: library by artist, album, song and
+folder, search, queue, shuffle, repeat, and background and headset control.
+Not built: playlists, equalizer, subtitles from separate files, and streaming
+from a server. Keep this section current.
 
 ## Decisions
 
@@ -41,11 +46,22 @@ yet. The download queue is in memory only. Keep this section current.
 - Starting a download always shows where it will go, with the choice of another
   or a new folder inside the save folder. New folders are only created by the
   download itself.
+- Playback is Media3 in `PlaybackService`; one player does both music and videos.
+  The library comes from Android's media index, which reads tags by itself.
+- Albums are grouped by `MusicLibrary`, not by Android's album ID, which splits
+  compilations by singer.
+- Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made
+  builds are GPL, which would decide this app's license, so
+  `scripts/build-ffmpeg-decoder.sh` makes an LGPL one, `app/libs/*.aar`. Rebuild
+  it when changing the Media3 version.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
 
 ## Main target: STAR 1
 
 - Android 12 (API 31), arm64, 2.7 GB RAM, no root.
+- MediaTek's DuraSpeed stops apps from being started in the background, so a
+  headset's Play button can't start the app once it is closed. It works on
+  standard Android.
 - 480x800 screen at 210 dpi (about 366x610 dp), so layouts must be compact.
 - Music lives in `Music` on an exFAT SD card. Get the card's location from
   Android, never a fixed path: its ID differs per card.
@@ -65,6 +81,9 @@ characters, which `SmbSource` turns back into the real ones.
 ## Building
 
 - `./gradlew :app:assembleDebug :app:testDebugUnitTest`
+- Install `:app:assembleDaily` on the player for real use. It replaces the debug
+  build and keeps its data. Debug builds run several times slower, which costs
+  battery and makes speed measurements misleading.
 - `SmbSourceTest` has tests against a real server, skipped unless
   `SLAPSTER_TEST_SMB_PORT` is set. Use real Samba: impacket's fake server
   refuses dcerpc's share listing.
