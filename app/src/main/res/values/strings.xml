@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Slapster</string>
+    <string name="servers_title">Music servers</string>
+    <string name="not_available_yet">Not available yet</string>
+</resources>
