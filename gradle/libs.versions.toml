@@ -2,14 +2,27 @@
 agp = "9.5.3"
 kotlin = "2.4.21"
 compose-bom = "2026.09.00"
+core = "1.19.0"
 activity = "1.13.0"
+lifecycle = "2.10.0"
+coroutines = "1.11.0"
+smbj = "0.15.0"
+dcerpc = "0.12.13"
 junit = "4.13.2"
 
 [libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
+# Adds listing a server's shares, which smbj can't do by itself.
+smbj-rpc = { group = "com.rapid7.client", name = "dcerpc", version.ref = "dcerpc" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

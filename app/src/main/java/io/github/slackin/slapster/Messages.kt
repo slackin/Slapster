@@ -1,0 +1,18 @@
+package io.github.slackin.slapster
+
+import androidx.annotation.StringRes
+import io.github.slackin.slapster.source.SourceException.Reason
+
+@get:StringRes
+val Reason.message: Int
+    get() = when (this) {
+        Reason.WRONG_LOGIN -> R.string.error_wrong_login
+        Reason.GUEST_REFUSED -> R.string.error_guest_refused
+        Reason.ACCOUNT_BLOCKED -> R.string.error_account_blocked
+        Reason.UNREACHABLE -> R.string.error_unreachable
+        Reason.SHARES_HIDDEN -> R.string.error_shares_hidden
+        Reason.ACCESS_DENIED -> R.string.error_access_denied
+        Reason.NOT_FOUND -> R.string.error_not_found
+        Reason.FILE_CHANGED -> R.string.error_file_changed
+        Reason.SERVER_ERROR -> R.string.error_server
+    }

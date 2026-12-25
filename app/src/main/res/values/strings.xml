@@ -1,6 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Slapster</string>
+    <string name="back">Back</string>
+    <string name="more">More</string>
+    <string name="cancel">Cancel</string>
+    <string name="try_again">Try again</string>
+
     <string name="servers_title">Music servers</string>
-    <string name="not_available_yet">Not available yet</string>
+    <string name="scan_again">Scan again</string>
+    <string name="scanning">Scanning…</string>
+    <string name="no_network">Not connected to Wi-Fi. Connect, then scan again.</string>
+    <string name="no_servers">No servers found. Check that your server is on and on the same Wi-Fi network.</string>
+    <string name="not_supported_yet">%1$s · not supported yet</string>
+    <string name="default_on">Default folder on %1$s</string>
+
+    <string name="log_in_to">Log in to %1$s</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="remember_login">Remember this login</string>
+    <string name="log_in">Log in</string>
+    <string name="connect_as_guest">Connect as guest</string>
+    <string name="log_out">Log out</string>
+
+    <string name="set_default">Open here by default</string>
+    <string name="clear_default">Stop opening here by default</string>
+    <string name="default_set">Slapster will open here from now on</string>
+    <string name="default_cleared">No longer the default folder</string>
+    <string name="download_folder">Download this folder</string>
+    <string name="refresh">Refresh</string>
+    <string name="other_servers">Other servers</string>
+    <string name="no_shares">This server has no shared folders you can see.</string>
+    <string name="empty_folder">This folder is empty.</string>
+    <string name="download_item">Download %1$s</string>
+    <string name="on_device">%1$s is on this device</string>
+    <string name="on_this_device">On this device</string>
+    <string name="partly_on_device">Partly on this device</string>
+    <string name="in_folder">in %1$s</string>
+    <string name="in_save_folder">in your save folder</string>
+    <string name="in_several_folders">in several folders</string>
+
+    <string name="download">Download</string>
+    <string name="choose_other_folder">Choose another folder</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="create">Create</string>
+    <string name="no_folders_here">No folders in here.</string>
+    <string name="will_be_saved_as">Will be saved as %1$s</string>
+    <string name="save_here">Save here</string>
+
+    <string name="downloads">Downloads</string>
+    <string name="save_to">Save to</string>
+    <string name="not_chosen">Not chosen yet</string>
+    <string name="choose">Choose</string>
+    <string name="change">Change</string>
+    <string name="internal_storage">Internal storage</string>
+    <string name="sd_card">SD card</string>
+    <string name="clear_finished">Clear finished</string>
+    <string name="no_downloads">Nothing downloaded yet. Tap the arrow next to a folder or file on your server.</string>
+    <string name="choose_folder_title">Where should music go?</string>
+    <string name="choose_folder_text">Pick a folder on this device, such as Music on the SD card. You only need to do this once.</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="downloading_and_waiting">Downloading %1$s, %2$d waiting</string>
+    <string name="downloads_finished">Downloads finished</string>
+    <string name="some_downloads_failed">Some downloads didn\'t finish</string>
+    <string name="waiting">Waiting</string>
+    <string name="preparing">Getting ready…</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="files_of">%1$d of %2$d files</string>
+    <string name="progress">%1$d of %2$d files · %3$s of %4$s</string>
+    <string name="nothing_to_download">There were no files in this folder.</string>
+    <plurals name="files_downloaded">
+        <item quantity="one">%1$d file downloaded</item>
+        <item quantity="other">%1$d files downloaded</item>
+    </plurals>
+    <plurals name="files_already_there">
+        <item quantity="one">%1$d was already there</item>
+        <item quantity="other">%1$d were already there</item>
+    </plurals>
+    <plurals name="files_kept">
+        <item quantity="one">%1$d skipped: a different file has the same name</item>
+        <item quantity="other">%1$d skipped: different files have the same names</item>
+    </plurals>
+    <plurals name="files_unreadable">
+        <item quantity="one">%1$d couldn\'t be read from the server</item>
+        <item quantity="other">%1$d couldn\'t be read from the server</item>
+    </plurals>
+
+    <string name="error_wrong_login">The server didn\'t accept that username and password.</string>
+    <string name="error_guest_refused">This server doesn\'t allow guests. Log in instead.</string>
+    <string name="error_account_blocked">The server says this account is disabled, locked or restricted.</string>
+    <string name="error_unreachable">Couldn\'t connect. Check that the server is on and that you\'re on its Wi-Fi network.</string>
+    <string name="error_shares_hidden">Logged in, but the server won\'t list its shared folders.</string>
+    <string name="error_access_denied">You don\'t have permission to open this.</string>
+    <string name="error_not_found">This isn\'t on the server any more.</string>
+    <string name="error_file_changed">The file changed on the server during the download.</string>
+    <string name="error_server">The server reported a problem.</string>
+    <string name="error_interrupted">Interrupted before it finished.</string>
+    <string name="error_storage">Couldn\'t save to the download folder. Check that the SD card is in, or choose the folder again.</string>
+    <string name="error_storage_full">There isn\'t enough space left in the download folder.</string>
 </resources>

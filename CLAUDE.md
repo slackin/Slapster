@@ -5,8 +5,10 @@ network servers and downloads it to the player's storage.
 
 ## Status
 
-Project skeleton only: it builds and shows a placeholder server list. No
-protocol, browsing or transfer code exists yet. Keep this section current.
+Works, for SMB servers: scanning the network, logging in, browsing, a default
+server and folder that opens on launch, downloading files or whole folders in
+the background, and marking what is already on the device. NFS and DLNA servers are found by the scan but can't be used
+yet. The download queue is in memory only. Keep this section current.
 
 ## Decisions
 
@@ -15,6 +17,30 @@ protocol, browsing or transfer code exists yet. Keep this section current.
 - Protocols: SMB/Samba first (the owner's server), then NFS and DLNA. Each one
   implements `MusicSource`; browsing and transfer code must not depend on a
   specific protocol.
+- SMB uses smbj, plus Rapid7's dcerpc to list shares.
+- SMB signatures are checked by `NativeCrypto`, not smbj's own Java code, which
+  held the STAR 1 to 0.2 MB/s. Servers that require SMB *encryption* still use
+  the slow code.
+- Four files download at once: about 7 MB/s on the STAR 1, against 3.6 for one at
+  a time. Eight was no faster. Measure speed on the player, as the emulator hides
+  slow code.
+- Saved logins are encrypted with an Android Keystore key. Never log passwords
+  or put them in saved instance state.
+- Downloads go to a folder the user picks with Android's folder picker. It is
+  the only way to write every file type to an SD card on all supported versions.
+- Downloads never replace or delete existing files. A file is written as
+  "name.part", synced, then renamed, because Android can report a full card only
+  when syncing.
+- By default, downloads keep the server's folder layout, starting below the
+  default folder.
+- "On this device" (`DeviceCheck`) goes by name and size, whoever put the file
+  there, and is worked out each time, never stored. It looks first where a
+  download would go, where a folder needs every file to count as complete. Then
+  it looks anywhere in the save folder, where only music counts, because the owner
+  rearranges albums into artist folders.
+- Starting a download always shows where it will go, with the choice of another
+  or a new folder inside the save folder. New folders are only created by the
+  download itself.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
 
 ## Main target: STAR 1
@@ -25,10 +51,23 @@ protocol, browsing or transfer code exists yet. Keep this section current.
   Android, never a fixed path: its ID differs per card.
 - exFAT rejects characters that servers allow. Pass every downloaded file and
   folder name through `safeFileName`.
+- Installing over USB makes the Play Store scan the app, and on this device the
+  scan can get stuck and use several processor cores until the Store is stopped.
+  The Store is disabled on the owner's player for that reason. To check:
+  `adb shell pm list packages -d`. To undo: `adb shell pm enable com.android.vending`.
+
+## Samba names
+
+SMB can't carry `? : " * < > |` in names. Samba sends "A6CZ2G~9" instead, which
+no client can undo. With Samba's `catia` module on the share, it sends stand-in
+characters, which `SmbSource` turns back into the real ones.
 
 ## Building
 
 - `./gradlew :app:assembleDebug :app:testDebugUnitTest`
+- `SmbSourceTest` has tests against a real server, skipped unless
+  `SLAPSTER_TEST_SMB_PORT` is set. Use real Samba: impacket's fake server
+  refuses dcerpc's share listing.
 - Under WSL, the Linux `adb` can't see USB devices on Windows, and it answers
   on port 5037 for the Windows `adb.exe` too. Run the Windows one on its own
   port: `adb.exe -P 5038 devices`.

@@ -1,0 +1,187 @@
+package io.github.slackin.slapster.transfer
+
+import io.github.slackin.slapster.forEachAtOnce
+import io.github.slackin.slapster.source.SourceEntry
+import io.github.slackin.slapster.source.SourceException
+import io.github.slackin.slapster.source.isMusic
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+/** How much of something on the server is already on this device. */
+enum class OnDevice { NONE, SOME, ALL }
+
+/** Where an entry's copy on this device is, and how complete it is. */
+data class DeviceCopy(
+    val amount: OnDevice,
+    /** True if it isn't where downloading it would put it. */
+    val isElsewhere: Boolean = false,
+    /**
+     * For a copy elsewhere, the folder that a file is in or that a folder's
+     * contents are in. Null if they are spread out or arranged differently.
+     */
+    val folder: List<String>? = null,
+)
+
+/** Whether this folder has the same file, going by its name and size. */
+fun TargetFolder.has(file: SourceEntry): Boolean {
+    val existing = find(safeFileName(file.name)) ?: return false
+    return !existing.isFolder && existing.sizeBytes == file.sizeBytes
+}
+
+/**
+ * Compares folders on the server with their downloaded copies. It reads as
+ * little as it can: nothing below folders that aren't on the device, and no
+ * further than needed to know that a folder is incomplete.
+ *
+ * [list] lists a folder on the server and may throw [SourceException].
+ */
+class DeviceComparison(private val list: suspend (folderId: String) -> List<SourceEntry>) {
+    /** Compares the contents of a server folder with [copy], or null if it isn't on the device. */
+    suspend fun compare(folderId: String, copy: TargetFolder?): OnDevice =
+        if (copy == null) OnDevice.NONE else compare(folderId, copy, depth = 1)
+
+    private suspend fun compare(folderId: String, copy: TargetFolder, depth: Int): OnDevice {
+        val (folders, files) = (listReadable(folderId) ?: return OnDevice.NONE).partition { it.isFolder }
+
+        // Of files whose names become the same here, only the first gets downloaded.
+        val present = files.distinctBy { safeFileName(it.name).lowercase() }.groupBy(copy::has)
+        var hasSome = true in present
+        var lacksSome = false in present
+
+        for (folder in folders) {
+            if (hasSome && lacksSome) break
+            val subfolder = copy.existingFolder(safeFileName(folder.name))
+            val result = if (subfolder == null || depth >= MAX_DEPTH) {
+                OnDevice.NONE
+            } else {
+                compare(folder.id, subfolder, depth + 1)
+            }
+            if (result != OnDevice.NONE) hasSome = true
+            // Empty folders aren't downloaded, so they don't count as missing.
+            if (result == OnDevice.SOME) lacksSome = true
+            if (result == OnDevice.NONE && !lacksSome) lacksSome = hasFiles(folder.id, depth + 1)
+        }
+        return when {
+            !hasSome -> OnDevice.NONE
+            lacksSome -> OnDevice.SOME
+            else -> OnDevice.ALL
+        }
+    }
+
+    private suspend fun hasFiles(folderId: String, depth: Int): Boolean {
+        // If it can't be read, it can't be called complete either.
+        val entries = listReadable(folderId) ?: return true
+        if (depth >= MAX_DEPTH || entries.any { !it.isFolder }) return true
+        return entries.any { hasFiles(it.id, depth + 1) }
+    }
+
+    private suspend fun listReadable(folderId: String): List<SourceEntry>? {
+        currentCoroutineContext().ensureActive()
+        return try {
+            list(folderId)
+        } catch (e: SourceException) {
+            if (e.isAboutOneItem) null else throw e
+        }
+    }
+}
+
+private const val FOLDERS_CHECKED_AT_ONCE = 4
+
+/** Looking for a folder elsewhere means reading all of it on the server, so huge ones are left out. */
+private const val MAX_FOLDERS_READ = 100
+
+/**
+ * Finds the entries of a server folder on this device: first where downloading
+ * would put them, then anywhere in the download folder.
+ *
+ * In the usual place, a folder is complete when nothing is left to download.
+ * Elsewhere, only its music counts, because people who arrange their own music
+ * often leave out covers and playlists.
+ */
+class DeviceCheck(
+    private val library: DeviceLibrary,
+    private val list: suspend (folderId: String) -> List<SourceEntry>,
+    /** The folder a file goes in, or that a folder's contents go in. */
+    private val destinationOf: (SourceEntry) -> List<String>,
+    /** Gets results by entry ID, as soon as they're known. */
+    private val onResult: suspend (Map<String, DeviceCopy>) -> Unit,
+) {
+    private class Song(val file: SourceEntry, val folder: List<String>)
+
+    suspend fun check(entries: List<SourceEntry>) {
+        val (folders, files) = entries.partition { it.isFolder }
+        val complete = DeviceCopy(OnDevice.ALL)
+        val (present, missing) = files.partition { library.folder(destinationOf(it))?.has(it) == true }
+        onResult(present.associate { it.id to complete })
+
+        val comparison = DeviceComparison(list)
+        val incomplete = mutableListOf<Pair<SourceEntry, OnDevice>>()
+        folders.forEachAtOnce(FOLDERS_CHECKED_AT_ONCE) { folder ->
+            val amount = comparison.compare(folder.id, library.folder(destinationOf(folder)))
+            if (amount == OnDevice.ALL) {
+                onResult(mapOf(folder.id to complete))
+            } else {
+                synchronized(incomplete) { incomplete += folder to amount }
+            }
+        }
+
+        if (missing.isEmpty() && incomplete.isEmpty()) return
+        val index = library.index()
+        onResult(
+            missing.associate { file ->
+                val place = index.find(file).firstOrNull()
+                file.id to DeviceCopy(if (place == null) OnDevice.NONE else OnDevice.ALL, place != null, place)
+            },
+        )
+        incomplete.forEachAtOnce(FOLDERS_CHECKED_AT_ONCE) { (folder, amount) ->
+            onResult(mapOf(folder.id to (findElsewhere(folder, amount, index) ?: DeviceCopy(amount))))
+        }
+    }
+
+    /** Null if there is nothing better than the [usual] place, where this much of it was found. */
+    private suspend fun findElsewhere(folder: SourceEntry, usual: OnDevice, index: DeviceIndex): DeviceCopy? {
+        val songs = songsIn(folder) ?: return null
+        val places = songs.map { index.find(it.file) }
+        val found = places.count { it.isNotEmpty() }
+        if (found == 0) return null
+
+        // Where the whole folder must be for a song to be in this place.
+        val roots = songs.zip(places).flatMap { (song, folders) ->
+            folders.filter { it.endsWith(song.folder) }.map { it.dropLast(song.folder.size) }.distinct()
+        }
+        val root = roots.groupingBy { it }.eachCount().entries.firstOrNull { it.value == found }?.key
+        val isUsualPlace = root != null && root.lowercase() == destinationOf(folder).lowercase()
+        val amount = if (found == songs.size) OnDevice.ALL else OnDevice.SOME
+        if (isUsualPlace || (amount == OnDevice.SOME && usual == OnDevice.SOME)) return null
+        return DeviceCopy(amount, isElsewhere = true, root)
+    }
+
+    /** All music below [folder], or null if there is too much of it or some can't be read. */
+    private suspend fun songsIn(folder: SourceEntry): List<Song>? {
+        val songs = mutableListOf<Song>()
+        val waiting = ArrayDeque(listOf(folder.id to emptyList<String>()))
+        var read = 0
+        while (waiting.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
+            if (++read > MAX_FOLDERS_READ) return null
+            val (id, path) = waiting.removeFirst()
+            val entries = try {
+                list(id)
+            } catch (e: SourceException) {
+                if (e.isAboutOneItem) return null else throw e
+            }
+            for (entry in entries) {
+                if (entry.isFolder) {
+                    waiting += entry.id to path + safeFileName(entry.name)
+                } else if (entry.isMusic) {
+                    songs += Song(entry, path)
+                }
+            }
+        }
+        return songs
+    }
+}
+
+private fun List<String>.lowercase() = map { it.lowercase() }
+
+private fun List<String>.endsWith(end: List<String>) = takeLast(end.size).lowercase() == end.lowercase()
