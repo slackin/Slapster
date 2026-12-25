@@ -13,6 +13,7 @@ PLAY IT ANYWHERE
 • Queue, shuffle, repeat, sleep timer and an equalizer with bass boost
 • Control it from the lock screen, headphones and Bluetooth devices
 • Watch videos, and carry on where you stopped
+• Fill in missing album covers from a free online database, if you like
 • Plays FLAC, MP3, AAC, Ogg, Opus, WAV and more, and films with Dolby Digital or DTS sound
 • Playlists are ordinary files that also work in other players
 
@@ -25,7 +26,7 @@ MADE FOR SMALL SCREENS TOO
 Slapster works well on dedicated music players with little screens and big SD cards, not just on phones.
 
 YOURS, AND NOBODY ELSE'S BUSINESS
-No ads, no accounts, no tracking. Slapster only talks to servers on your own network. It's free, open source software under the GPL.
+No ads, no accounts, no tracking. Slapster only talks to servers on your own network, except when you ask it to find missing covers. It's free, open source software under the GPL.
 
 You need a file or media server at home to download from. Slapster doesn't come with any music. NFS servers need version 3 and the "insecure" option, because Android apps can't use the ports that NFS expects by default.
 

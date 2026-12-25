@@ -14,6 +14,8 @@ import android.os.PowerManager
 import io.github.slackin.slapster.MainActivity
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.SlapsterApplication
+import io.github.slackin.slapster.art.CoverFinder
+import io.github.slackin.slapster.art.SearchStatus
 import io.github.slackin.slapster.files.FileJobState
 import io.github.slackin.slapster.files.FileJobs
 import io.github.slackin.slapster.title
@@ -31,16 +33,19 @@ private const val LOCK_TAG = "slapster:download"
 private const val NOTIFICATION_INTERVAL_MS = 1_000L
 
 /**
- * Runs [DownloadQueue], and keeps the app, processor and Wi-Fi awake while it or
- * [FileJobs] has work to do.
+ * Runs [DownloadQueue], and keeps the app, processor and Wi-Fi awake while it,
+ * [FileJobs] or [CoverFinder] has work to do.
  */
 class DownloadService : Service() {
     private val scope = MainScope()
     private val queue by lazy { (application as SlapsterApplication).downloads }
     private val files by lazy { (application as SlapsterApplication).fileJobs }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
-    private var downloads: Job? = null
-    private var fileJob: Job? = null
+    private val covers by lazy { (application as SlapsterApplication).coverFinder }
+
+    /** Each kind of work, by how to wait for its end. */
+    private val kinds by lazy { listOf<suspend () -> Unit>(queue::run, files::waitUntilDone, covers::waitUntilDone) }
+    private val running = mutableMapOf<Int, Job>()
     private var updates: Job? = null
     private var lastStartId = 0
 
@@ -76,22 +81,18 @@ class DownloadService : Service() {
         stayAwake(true)
         if (updates?.isActive != true) {
             updates = scope.launch {
-                merge(queue.items, files.state).conflate().collect {
+                merge(queue.items, files.state, covers.state).conflate().collect {
                     notifications.notify(NOTIFICATION_ID, notification())
                     delay(NOTIFICATION_INTERVAL_MS)
                 }
             }
         }
-        if (downloads?.isActive != true) {
-            downloads = scope.launch {
-                queue.run()
-                stopUnless(fileJob)
-            }
-        }
-        if (fileJob?.isActive != true) {
-            fileJob = scope.launch {
-                files.waitUntilDone()
-                stopUnless(downloads)
+        kinds.forEachIndexed { kind, waitUntilDone ->
+            if (running[kind]?.isActive == true) return@forEachIndexed
+            running[kind] = scope.launch {
+                waitUntilDone()
+                running -= kind
+                stopIfDone()
             }
         }
         return START_STICKY
@@ -106,9 +107,8 @@ class DownloadService : Service() {
         queue.stopped()
     }
 
-    /** Called when one kind of work is done. The [other] kind may still be going on. */
-    private fun stopUnless(other: Job?) {
-        if (other?.isActive == true) return
+    private fun stopIfDone() {
+        if (running.isNotEmpty()) return
         updates?.cancel()
         stayAwake(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -128,14 +128,7 @@ class DownloadService : Service() {
     }
 
     private fun notification(): Notification {
-        val job = files.state.value as? FileJobState.Running
-        val items = queue.items.value
-        val current = items.firstOrNull { it.status is DownloadStatus.Running }
-            ?: items.firstOrNull { it.status.isActive }
-        val download = (current?.status as? DownloadStatus.Running)?.progress
-        val done = job?.progress?.filesDone ?: download?.filesDone ?: 0
-        val total = job?.progress?.filesTotal ?: download?.filesTotal ?: 0
-        val fraction = job?.progress?.fraction ?: download?.fraction ?: 0f
+        val work = fileWork() ?: downloadWork() ?: coverWork()
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -143,17 +136,41 @@ class DownloadService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(if (job == null) R.drawable.ic_download else R.drawable.ic_folder)
-            .setContentTitle(
-                job?.let { getString(it.job.title) } ?: current?.request?.entry?.name ?: getString(R.string.downloads),
-            )
-            .setContentText(getString(if (total > 0) R.string.files_of else R.string.preparing, done, total))
-            .setProgress(100, (fraction * 100).toInt(), total == 0)
+            .setSmallIcon(work?.icon ?: R.drawable.ic_download)
+            .setContentTitle(work?.title ?: getString(R.string.downloads))
+            .setContentText(work?.details ?: getString(R.string.preparing))
+            .setProgress(100, ((work?.fraction ?: 0f) * 100).toInt(), work?.details == null)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
     }
+
+    /** What the notification says. [details] is null until it's known how much there is to do. */
+    private class Work(val icon: Int, val title: String, val details: String?, val fraction: Float)
+
+    private fun fileWork(): Work? = (files.state.value as? FileJobState.Running)?.let {
+        Work(R.drawable.ic_folder, getString(it.job.title), files(it.progress.filesDone, it.progress.filesTotal), it.progress.fraction)
+    }
+
+    private fun downloadWork(): Work? {
+        val items = queue.items.value
+        val item = items.firstOrNull { it.status is DownloadStatus.Running } ?: items.firstOrNull { it.status.isActive }
+        val progress = (item?.status as? DownloadStatus.Running)?.progress
+        return item?.let {
+            val details = progress?.let { files(it.filesDone, it.filesTotal) }
+            Work(R.drawable.ic_download, it.request.entry.name, details, progress?.fraction ?: 0f)
+        }
+    }
+
+    private fun coverWork(): Work? = covers.state.value?.takeIf { it.status == SearchStatus.RUNNING }?.let {
+        val fraction = if (it.albums > 0) it.albumsChecked.toFloat() / it.albums else 0f
+        val details = getString(R.string.albums_checked, it.albumsChecked, it.albums)
+        Work(R.drawable.ic_music, getString(R.string.finding_covers), details, fraction)
+    }
+
+    private fun files(done: Int, total: Int): String? =
+        if (total > 0) getString(R.string.files_of, done, total) else null
 
     companion object {
         fun start(context: Context) {

@@ -62,6 +62,24 @@
         <item quantity="other">%1$d albums</item>
     </plurals>
 
+    <string name="album_covers">Album covers</string>
+    <string name="covers_text">Finds covers for albums that have none in or next to their files. For this, Slapster sends the names of those albums and their artists, or of single songs, to MusicBrainz, a free music database. The pictures come from the Cover Art Archive. Your music files aren\'t changed.</string>
+    <string name="find_covers">Find missing covers</string>
+    <string name="finding_covers">Finding covers</string>
+    <string name="albums_checked">%1$d of %2$d albums checked</string>
+    <plurals name="covers_found">
+        <item quantity="one">%1$d cover found</item>
+        <item quantity="other">%1$d covers found</item>
+    </plurals>
+    <string name="covers_done">Finished.</string>
+    <string name="no_covers_missing">No covers are missing.</string>
+    <string name="covers_offline">Couldn\'t reach the music database. Check that this device is on the internet, then try again. What was found is kept.</string>
+    <string name="covers_busy">The music database is too busy right now. Try again later. What was found is kept.</string>
+    <string name="covers_found_online">Found online</string>
+    <string name="covers_not_found">Not found</string>
+    <string name="add_covers">Add them to MusicBrainz</string>
+    <string name="add_covers_text">It\'s kept by volunteers, and anyone can help.</string>
+
     <string name="now_playing">Now playing</string>
     <string name="queue">Queue</string>
     <string name="play">Play</string>

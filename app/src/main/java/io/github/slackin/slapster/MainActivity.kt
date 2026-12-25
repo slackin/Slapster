@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -58,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.slackin.slapster.art.artOf
 import io.github.slackin.slapster.player.MediaIndex
 import io.github.slackin.slapster.player.MediaKind
 import io.github.slackin.slapster.source.Server
@@ -79,7 +81,6 @@ import io.github.slackin.slapster.ui.ServersScreen
 import io.github.slackin.slapster.ui.VideoPlayerScreen
 import io.github.slackin.slapster.ui.VideosScreen
 import io.github.slackin.slapster.ui.WhatsNewDialog
-import io.github.slackin.slapster.ui.art
 import io.github.slackin.slapster.ui.folderOnStorage
 import io.github.slackin.slapster.ui.suggestedDownloadFolder
 
@@ -163,7 +164,9 @@ private fun App(player: PlayerViewModel) {
         VideoPlayerScreen(video, state, player)
         return
     }
-    val art = state.songId?.let { library.music?.song(it) }?.art
+    val art = remember(library.music, state.songId) {
+        library.music?.let { music -> state.songId?.let(music::song)?.let(music::artOf) }
+    }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         val content = Modifier.weight(1f)
         if (state.isFullScreen) {

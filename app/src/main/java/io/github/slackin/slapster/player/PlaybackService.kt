@@ -15,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ControllerInfo
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
@@ -81,6 +82,7 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, player)
             .setSessionActivity(openApp)
+            .setBitmapLoader(CacheBitmapLoader(SongArtLoader(app, scope)))
             .setCallback(SessionCallback())
             .build()
 
@@ -200,7 +202,7 @@ class PlaybackService : MediaSessionService() {
         private fun loadQueue(): Pair<List<MediaItem>, SavedQueue>? {
             val index = app.mediaIndex
             if (!index.hasAccess(MediaKind.MUSIC)) return null
-            val library = MusicLibrary(index.songs())
+            val library = MusicLibrary(index.songs()).also { app.music = it }
             val saved = memory.loadQueue()?.onlyExisting(library) ?: return null
             return saved.toMediaItems(library) to saved
         }

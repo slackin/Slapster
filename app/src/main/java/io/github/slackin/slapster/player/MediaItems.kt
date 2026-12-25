@@ -1,8 +1,6 @@
 package io.github.slackin.slapster.player
 
 import android.content.ContentUris
-import android.net.Uri
-import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import io.github.slackin.slapster.source.isMusic
@@ -18,7 +16,8 @@ fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(albumArt(albumId))
+            // What this leads to is up to SongArtLoader.
+            .setArtworkUri(ContentUris.withAppendedId(MediaIndex.collectionFor(MediaKind.MUSIC), id))
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsBrowsable(false)
             .setIsPlayable(true)
@@ -56,9 +55,6 @@ fun MediaItem.withFile(isOwnApp: Boolean): MediaItem? {
         ?: return null
     return buildUpon().setUri(file).build()
 }
-
-fun albumArt(albumId: Long): Uri =
-    ContentUris.withAppendedId("content://media/external/audio/albumart".toUri(), albumId)
 
 private fun String.idAfter(prefix: String): Long? =
     if (startsWith(prefix)) removePrefix(prefix).toLongOrNull() else null

@@ -47,6 +47,7 @@ import io.github.slackin.slapster.PlayerState
 import io.github.slackin.slapster.PlayerViewModel
 import io.github.slackin.slapster.PlayingVideo
 import io.github.slackin.slapster.R
+import io.github.slackin.slapster.art.art
 import io.github.slackin.slapster.player.Video
 
 private const val STILL_PX = 320

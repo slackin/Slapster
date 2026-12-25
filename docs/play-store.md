@@ -43,13 +43,25 @@ people can switch between them. By default Google makes a new key, so:
 
 ## 4. Data safety
 
-- Does the app collect or share any of the required user data types? **No.**
+- Does the app collect or share any of the required user data types? **Yes**, because of
+  "Find missing covers", which sends the names of albums, songs and artists to
+  MusicBrainz.
+- Encrypted in transit? **Yes.** Can users request deletion? **No**: nothing is
+  connected to a person.
+- Data type: **Files and docs**, which includes information about files.
+  - **Collected**, not shared: Google doesn't count it as sharing when the user starts
+    it and expects it, and the app explains it above the button.
+  - Not processed ephemerally, as we can't promise that for MusicBrainz.
+  - **Optional**: users can choose.
+  - Purpose: **App functionality**.
 
-Why: nothing ever goes to the developers or another company. The server login goes
-only to the user's own server on their own network, when they open it. Google's page
-doesn't mention servers that users run themselves, so this is our reading of it. If
-a reviewer disagrees, declare "User IDs" as collected, required, for app
-functionality, encrypted in transit: no.
+Google counts all data that leaves the device as collected, even if the developers
+never get it. Which type the names belong to isn't clear from its page, so this is our
+reading.
+
+The login to the user's own server isn't declared: it only goes to that server, when
+they open it. Google's page doesn't mention servers that users run themselves. If a
+reviewer disagrees, add "User IDs" as collected, required, for app functionality.
 
 ## 5. Permissions that need a declaration
 
@@ -67,8 +79,8 @@ functionality, encrypted in transit: no.
 > take minutes, and the user expects them to finish with the screen off. If the
 > system stopped it, files would be missing. A notification shows the progress, and
 > downloads can be cancelled in the app at any time. Moving or copying files between
-> internal storage and an SD card, which the user starts in the Files tab, uses it in
-> the same way.
+> internal storage and an SD card, which the user starts in the Files tab, and finding
+> missing album covers use it in the same way.
 
 **Foreground service: media playback**, use case "Audio or video playback":
 

@@ -57,6 +57,7 @@ sealed interface MusicPage {
     data class AlbumPage(val id: String) : MusicPage
     data class FolderPage(val path: String) : MusicPage
     data class PlaylistPage(val id: String) : MusicPage
+    data object Covers : MusicPage
     data object About : MusicPage
 
     /** The text of a file in the "licenses" assets. */
@@ -172,9 +173,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val canReadMusic = index.hasAccess(MediaKind.MUSIC)
         val canReadVideos = index.hasAccess(MediaKind.VIDEO)
         _library.update { it.copy(canReadMusic = canReadMusic, canReadVideos = canReadVideos) }
+        app.art.lookAgain()
         if (canReadMusic) {
             watch(MediaKind.MUSIC) {
-                val music = MusicLibrary(index.songs())
+                val music = MusicLibrary(index.songs()).also { app.music = it }
                 _library.update { it.copy(music = music) }
                 loadPlaylists()
                 withContext(Dispatchers.Main) { restoreMusic() }
@@ -203,6 +205,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun openPage(page: MusicPage) = _library.update { it.copy(pages = it.pages + page) }
 
     fun closePage() = _library.update { it.copy(pages = it.pages.dropLast(1).ifEmpty { listOf(MusicPage.Home) }) }
+
+    // Covers
+
+    val coverSearch = app.coverFinder.state
+
+    fun findCovers() {
+        _library.value.music?.let(app.coverFinder::start)
+    }
+
+    fun cancelCovers() = app.coverFinder.cancel()
+
+    fun useCover(key: String, isUsed: Boolean) = app.coverFinder.setUsed(key, isUsed)
 
     // Playlists
 

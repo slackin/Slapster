@@ -17,6 +17,9 @@ background and headset control.
 Manages the files in the folders the user picks: browse, move, copy, rename,
 delete, and create folders.
 
+Shows covers from the files, from images next to them, or found online when the
+user asks for that.
+
 Not built: subtitles from separate files, NFS version 4, and matching DLNA files
 with ones that were downloaded another way, as DLNA doesn't give file names.
 Keep this section current.
@@ -63,6 +66,16 @@ Keep this section current.
   The library comes from Android's media index, which reads tags by itself.
 - Albums are grouped by `MusicLibrary`, not by Android's album ID, which splits
   compilations by singer.
+- Every picture goes through `ArtLoader`, also for the notification
+  (`SongArtLoader`). A song's own picture comes first, then its album's. Loose songs
+  (`Album.isLoose`) never lend each other pictures, because Android files them under
+  their folder's name as if they were an album.
+- Missing covers come from MusicBrainz and the Cover Art Archive, only when the user
+  starts it, as it's the only thing that leaves the local network. Only exact names
+  count: no cover is better than a wrong one. They are kept inside the app
+  (`CoverStore`), so music files keep their size and their "on this device" marks.
+- MusicBrainz allows one search per second, asks apps to identify themselves with a
+  way to reach their makers, and is often too busy, so failed searches are repeated.
 - Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made
   builds follow other Media3 versions, so
   `scripts/build-ffmpeg-decoder.sh` makes our own, under the LGPL, `app/libs/*.aar`. Rebuild

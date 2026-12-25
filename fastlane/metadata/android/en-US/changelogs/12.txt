@@ -1,0 +1,3 @@
+• Find missing album covers online: Music tab > menu > Album covers
+• Albums show a cover if any of their songs has one, not just the first
+• Songs without an album show their own picture, also on the lock screen

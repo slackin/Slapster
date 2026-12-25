@@ -21,17 +21,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.slackin.slapster.MusicPage
 import io.github.slackin.slapster.R
+import io.github.slackin.slapster.SOURCE_CODE
+import io.github.slackin.slapster.SlapsterApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val SOURCE_CODE = "https://github.com/slackin/Slapster"
 private const val PRIVACY = "$SOURCE_CODE/blob/main/PRIVACY.md"
 private const val LICENSES = "licenses"
 
 @Composable
 fun AboutPage(onOpen: (MusicPage) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val version = (context.applicationContext as SlapsterApplication).version
     // They're numbered to put them in order.
     val licenses = remember { context.assets.list(LICENSES).orEmpty().sorted() }
     val links = LocalUriHandler.current

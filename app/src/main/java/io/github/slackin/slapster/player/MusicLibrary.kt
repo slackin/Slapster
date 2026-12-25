@@ -7,7 +7,7 @@ data class Song(
     val artist: String?,
     val albumArtist: String?,
     val album: String?,
-    /** Android's ID, which finds the cover. For telling albums apart, see [Album]. */
+    /** Android's ID. For telling albums apart, see [Album]. */
     val albumId: Long,
     /** Disc number times 1000 plus track number, or 0. */
     val track: Int,
@@ -37,7 +37,18 @@ sealed interface AlbumArtist {
     data object Unknown : AlbumArtist
 }
 
-data class Album(val id: String, val name: String?, val artist: AlbumArtist, val songs: List<Song>)
+data class Album(val id: String, val name: String?, val artist: AlbumArtist, val songs: List<Song>) {
+    /**
+     * Whether this is only a folder with songs that don't say which album they are
+     * from. Android gives those the folder's name, but nothing else about an album.
+     */
+    val isLoose: Boolean by lazy {
+        val hasNoAlbum = songs.all {
+            it.album == null || (it.albumArtist == null && it.album.equals(it.folder.substringAfterLast('/'), true))
+        }
+        hasNoAlbum && (songs.all { it.track == 0 } || hasRepeatedTracks(songs))
+    }
+}
 
 data class Artist(val artist: AlbumArtist, val albums: List<Album>) {
     val songs get() = albums.flatMap { it.songs }
@@ -71,7 +82,11 @@ class MusicLibrary(songs: List<Song>) {
     private val songsByPath = songs.associateBy { it.path.lowercase() }
     private val songsByFileName = songs.groupBy { it.path.substringAfterLast('/').lowercase() }
 
+    private val albumsBySong by lazy { albums.flatMap { album -> album.songs.map { it.id to album } }.toMap() }
+
     fun song(id: Long): Song? = songsById[id]
+
+    fun albumOf(song: Song): Album? = albumsBySong[song.id]
 
     fun songAt(path: String): Song? = songsByPath[path.lowercase()]
 

@@ -17,6 +17,7 @@ servers straight to the player, and play it.
   search, a queue, an equalizer, a sleep timer, and lock screen and headset control
 - Moves, copies, renames and deletes files and folders on the device, for example
   from internal storage to the SD card, in the folders you let it manage
+- Finds missing album covers online, if you ask it to
 - Makes playlists, as standard .m3u8 files that other players can use, and plays
   the ones already on your device
 

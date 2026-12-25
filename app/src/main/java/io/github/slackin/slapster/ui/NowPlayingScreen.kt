@@ -56,6 +56,7 @@ import io.github.slackin.slapster.PlayerState
 import io.github.slackin.slapster.PlayerViewModel
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.SlapsterApplication
+import io.github.slackin.slapster.art.ArtSource
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 600

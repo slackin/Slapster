@@ -1,11 +1,15 @@
 package io.github.slackin.slapster
 
 import android.app.Application
+import io.github.slackin.slapster.art.ArtLoader
+import io.github.slackin.slapster.art.CoverFinder
+import io.github.slackin.slapster.art.CoverStore
 import io.github.slackin.slapster.discovery.LocalNetwork
 import io.github.slackin.slapster.files.FileJobs
 import io.github.slackin.slapster.login.SavedLogins
 import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.player.MediaIndex
+import io.github.slackin.slapster.player.MusicLibrary
 import io.github.slackin.slapster.player.PlaybackMemory
 import io.github.slackin.slapster.player.Playlists
 import io.github.slackin.slapster.player.SleepTimer
@@ -14,11 +18,12 @@ import io.github.slackin.slapster.source.ServerConnections
 import io.github.slackin.slapster.transfer.DownloadQueue
 import io.github.slackin.slapster.transfer.DownloadStore
 import io.github.slackin.slapster.transfer.SeenFiles
-import io.github.slackin.slapster.ui.ArtLoader
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+
+const val SOURCE_CODE = "https://github.com/slackin/Slapster"
 
 /** Holds what the screens and services share. */
 class SlapsterApplication : Application() {
@@ -34,7 +39,19 @@ class SlapsterApplication : Application() {
     val sound by lazy { SoundEffects(this) }
     val sleepTimer by lazy { SleepTimer() }
     val seenFiles by lazy { SeenFiles(File(filesDir, "seen")) }
-    val art by lazy { ArtLoader(this) }
+    val covers by lazy { CoverStore(File(filesDir, "covers")) }
+    val art by lazy { ArtLoader(this, covers) }
+
+    /** The music on the device, once something has read it. */
+    @Volatile
+    var music: MusicLibrary? = null
+
+    val version: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+
+    val coverFinder by lazy {
+        // MusicBrainz asks apps to say who they are, and how to reach their makers, in this form.
+        CoverFinder(this, art, covers, network, background, userAgent = "Slapster/$version ( $SOURCE_CODE )")
+    }
     val logins by lazy { ServerLogins(savedLogins::load, savedLogins::forget) }
 
     /** For playing straight from servers. Browsing and downloading have connections of their own. */

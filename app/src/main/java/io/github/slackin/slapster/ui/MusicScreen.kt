@@ -45,6 +45,8 @@ import io.github.slackin.slapster.MusicPage
 import io.github.slackin.slapster.PlayerViewModel
 import io.github.slackin.slapster.PlaylistDialog
 import io.github.slackin.slapster.R
+import io.github.slackin.slapster.art.art
+import io.github.slackin.slapster.art.artOf
 import io.github.slackin.slapster.player.Album
 import io.github.slackin.slapster.player.AlbumArtist
 import io.github.slackin.slapster.player.MusicLibrary
@@ -77,7 +79,7 @@ fun MusicScreen(
             LinearProgressIndicator(Modifier.fillMaxWidth())
             return@Column
         }
-        val songs = SongActions(currentSong, model)
+        val songs = SongActions(currentSong, music, model)
         val page = library.pages.last()
         // Remembers how far each page was scrolled.
         pageStates.SaveableStateProvider(page.toString()) {
@@ -87,6 +89,7 @@ fun MusicScreen(
                 is MusicPage.ArtistPage -> ArtistPage(music, page.artist, songs)
                 is MusicPage.AlbumPage -> AlbumPage(music, page.id, songs)
                 is MusicPage.FolderPage -> FolderPage(music, page.path, songs)
+                MusicPage.Covers -> CoversPage(music, model)
                 MusicPage.About -> AboutPage(model::openPage, model::closePage)
                 is MusicPage.LicensePage -> LicensePage(page.file, model::closePage)
                 is MusicPage.PlaylistPage -> PlaylistPage(library.playlists.firstOrNull { it.id == page.id }, songs)
@@ -96,7 +99,7 @@ fun MusicScreen(
 }
 
 /** What the lists on every page need. */
-private class SongActions(val current: Long?, val model: PlayerViewModel) {
+private class SongActions(val current: Long?, val music: MusicLibrary, val model: PlayerViewModel) {
     fun open(page: MusicPage) = model.openPage(page)
 }
 
@@ -105,7 +108,10 @@ private fun Home(music: MusicLibrary, playlists: List<Playlist>, actions: SongAc
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Header(stringResource(R.string.music)) {
         ActionIcon(R.drawable.ic_search, R.string.search) { actions.open(MusicPage.Search) }
-        Menu(R.string.about to { actions.open(MusicPage.About) })
+        Menu(
+            R.string.album_covers to { actions.open(MusicPage.Covers) },
+            R.string.about to { actions.open(MusicPage.About) },
+        )
     }
     SecondaryScrollableTabRow(tab, edgePadding = 0.dp, minTabWidth = 72.dp) {
         LibraryTab.entries.forEachIndexed { index, entry ->
@@ -148,7 +154,9 @@ private fun Home(music: MusicLibrary, playlists: List<Playlist>, actions: SongAc
                     supportingContent = { Text(songCount(folder.songs.size)) },
                     overlineContent = folder.path.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }
                         ?.let { { OneLine(it.replace("/", " / ")) } },
-                    leadingContent = { Art(folder.songs.first().art, THUMBNAIL_PX, R.drawable.ic_folder, Modifier.size(48.dp)) },
+                    leadingContent = {
+                        Art(music.artOf(folder.songs.first()), THUMBNAIL_PX, R.drawable.ic_folder, Modifier.size(48.dp))
+                    },
                     modifier = Modifier.clickable { actions.open(MusicPage.FolderPage(folder.path)) },
                 )
             }
@@ -176,7 +184,7 @@ private fun AlbumPage(music: MusicLibrary, id: String, actions: SongActions) {
         item(key = "play") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Art(
-                    songs.firstOrNull()?.art,
+                    album?.art,
                     size = THUMBNAIL_PX * 2,
                     R.drawable.ic_music,
                     Modifier.padding(start = 16.dp).size(96.dp),
@@ -365,7 +373,7 @@ private fun AddMenu(songs: List<Song>, actions: SongActions, vararg more: Pair<I
 
 @Composable
 private fun Cover(album: Album) =
-    Art(album.songs.first().art, THUMBNAIL_PX, R.drawable.ic_music, Modifier.size(48.dp))
+    Art(album.art, THUMBNAIL_PX, R.drawable.ic_music, Modifier.size(48.dp))
 
 @Composable
 internal fun OneLine(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -374,7 +382,7 @@ internal fun OneLine(text: String) = Text(text, maxLines = 1, overflow = TextOve
 private fun Album?.label(): String = this?.name ?: stringResource(R.string.unknown_album)
 
 @Composable
-private fun AlbumArtist.label(): String = when (this) {
+internal fun AlbumArtist.label(): String = when (this) {
     is AlbumArtist.Named -> name
     AlbumArtist.Various -> stringResource(R.string.various_artists)
     AlbumArtist.Unknown -> stringResource(R.string.unknown_artist)
