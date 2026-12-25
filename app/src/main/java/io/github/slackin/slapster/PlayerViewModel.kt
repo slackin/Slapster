@@ -2,25 +2,40 @@ package io.github.slackin.slapster
 
 import android.app.Application
 import android.content.ComponentName
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.slackin.slapster.player.AlbumArtist
 import io.github.slackin.slapster.player.MediaKind
 import io.github.slackin.slapster.player.MusicLibrary
 import io.github.slackin.slapster.player.PlaybackService
+import io.github.slackin.slapster.player.Playlist
+import io.github.slackin.slapster.player.PlaylistEntry
+import io.github.slackin.slapster.player.Playlists
+import io.github.slackin.slapster.player.ServerFile
 import io.github.slackin.slapster.player.Song
 import io.github.slackin.slapster.player.Video
+import io.github.slackin.slapster.player.isMusic
+import io.github.slackin.slapster.player.isVideo
 import io.github.slackin.slapster.player.onlyExisting
 import io.github.slackin.slapster.player.songId
 import io.github.slackin.slapster.player.toMediaItem
-import io.github.slackin.slapster.player.videoId
+import io.github.slackin.slapster.player.toMediaItems
+import io.github.slackin.slapster.source.Server
+import io.github.slackin.slapster.source.SourceEntry
+import io.github.slackin.slapster.source.isVideo
+import io.github.slackin.slapster.transfer.StorageException
+import io.github.slackin.slapster.transfer.safeFileName
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +45,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A page of the Music tab. */
@@ -39,6 +56,18 @@ sealed interface MusicPage {
     data class ArtistPage(val artist: AlbumArtist) : MusicPage
     data class AlbumPage(val id: String) : MusicPage
     data class FolderPage(val path: String) : MusicPage
+    data class PlaylistPage(val id: String) : MusicPage
+}
+
+/** What is being asked about playlists. */
+sealed interface PlaylistDialog {
+    data class AddTo(val songs: List<Song>) : PlaylistDialog
+    data class Create(val songs: List<Song>) : PlaylistDialog
+    data class Rename(val playlist: Playlist) : PlaylistDialog
+    data class Delete(val playlist: Playlist) : PlaylistDialog
+
+    /** Playlists are kept in the save folder, so there has to be one. */
+    data class ChooseFolder(val next: PlaylistDialog) : PlaylistDialog
 }
 
 data class LibraryState(
@@ -47,6 +76,10 @@ data class LibraryState(
     /** Null while loading. */
     val music: MusicLibrary? = null,
     val videos: List<Video>? = null,
+    val playlists: List<Playlist> = emptyList(),
+    val dialog: PlaylistDialog? = null,
+    /** Shown once, briefly. */
+    @param:StringRes val notice: Int? = null,
     /** The page shown is the last. */
     val pages: List<MusicPage> = listOf(MusicPage.Home),
 )
@@ -54,12 +87,20 @@ data class LibraryState(
 data class QueuedSong(
     /** Its place in the player's list, which is different from its place in the queue when shuffled. */
     val playerIndex: Int,
+    val songId: Long?,
     val title: String,
     val artist: String?,
 )
 
+data class PlayingVideo(val mediaId: String, val title: String, val isLandscape: Boolean)
+
 data class PlayerState(
+    /** Whether there is music to show, on the device or from a server. */
+    val hasMusic: Boolean = false,
+    /** Null for music from a server. */
     val songId: Long? = null,
+    /** The cover in the file that is playing. */
+    val cover: ByteArray? = null,
     val title: String = "",
     val artist: String? = null,
     val album: String? = null,
@@ -74,7 +115,7 @@ data class PlayerState(
     val queueIndex: Int = 0,
     @param:StringRes val error: Int? = null,
     /** Set while the video screen is open. */
-    val video: Video? = null,
+    val video: PlayingVideo? = null,
     val isFullScreen: Boolean = false,
 )
 
@@ -89,6 +130,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(PlayerState())
     val state = _state.asStateFlow()
 
+    private val playlistLock = Mutex()
     private val watching = mutableMapOf<MediaKind, Job>()
 
     private val controllerFuture = MediaController.Builder(
@@ -130,6 +172,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             watch(MediaKind.MUSIC) {
                 val music = MusicLibrary(index.songs())
                 _library.update { it.copy(music = music) }
+                loadPlaylists()
                 withContext(Dispatchers.Main) { restoreMusic() }
             }
         }
@@ -157,6 +200,91 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun closePage() = _library.update { it.copy(pages = it.pages.dropLast(1).ifEmpty { listOf(MusicPage.Home) }) }
 
+    // Playlists
+
+    private suspend fun loadPlaylists() {
+        val music = _library.value.music ?: return
+        playlistLock.withLock {
+            val playlists = try {
+                app.playlists.load(music)
+            } catch (_: StorageException) {
+                emptyList()
+            }
+            _library.update { it.copy(playlists = playlists) }
+        }
+    }
+
+    fun addToPlaylist(songs: List<Song>) {
+        val hasOwn = _library.value.playlists.any { it.isOwn }
+        ask(if (hasOwn) PlaylistDialog.AddTo(songs) else PlaylistDialog.Create(songs))
+    }
+
+    fun createPlaylist(songs: List<Song> = emptyList()) = ask(PlaylistDialog.Create(songs))
+
+    fun saveQueueAsPlaylist() {
+        val music = _library.value.music ?: return
+        createPlaylist(_state.value.queue.mapNotNull { queued -> queued.songId?.let(music::song) })
+    }
+
+    fun ask(dialog: PlaylistDialog?) = _library.update {
+        val needsFolder = dialog != null && dialog !is PlaylistDialog.ChooseFolder && !app.playlists.canCreate
+        it.copy(dialog = if (needsFolder) PlaylistDialog.ChooseFolder(dialog) else dialog)
+    }
+
+    /** [uri] is null if the user backed out. */
+    fun saveFolderPicked(uri: Uri?) {
+        val next = (_library.value.dialog as? PlaylistDialog.ChooseFolder)?.next
+        if (uri != null) app.settings.setDownloadFolder(uri)
+        ask(if (uri != null) next else null)
+    }
+
+    /** Does what was asked for in the dialog that is open. */
+    fun answer(name: String = "", playlist: Playlist? = null) {
+        val dialog = _library.value.dialog ?: return
+        ask(null)
+        val isAdding = dialog is PlaylistDialog.Create || dialog is PlaylistDialog.AddTo
+        changePlaylists(done = if (isAdding) R.string.playlist_saved else null) {
+            when (dialog) {
+                is PlaylistDialog.Create -> create(name, dialog.songs)
+                is PlaylistDialog.Rename -> rename(dialog.playlist, name)
+                is PlaylistDialog.Delete -> delete(dialog.playlist)
+                is PlaylistDialog.AddTo -> if (playlist != null) {
+                    change(playlist, playlist.entries + dialog.songs.map { PlaylistEntry("", it) })
+                }
+                is PlaylistDialog.ChooseFolder -> Unit
+            }
+        }
+        // Its page is gone, or has another name.
+        if (!isAdding) closePage()
+    }
+
+    fun removeFromPlaylist(playlist: Playlist, position: Int) = changePlaylists {
+        change(playlist, playlist.entries.filterIndexed { index, _ -> index != position })
+    }
+
+    fun moveInPlaylist(playlist: Playlist, position: Int, by: Int) {
+        val target = position + by
+        if (target !in playlist.entries.indices) return
+        val entries = playlist.entries.toMutableList().apply { add(target, removeAt(position)) }
+        changePlaylists { change(playlist, entries) }
+    }
+
+    private fun changePlaylists(@StringRes done: Int? = null, change: Playlists.() -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                playlistLock.withLock { app.playlists.change() }
+                if (done != null) notify(done)
+            } catch (_: StorageException) {
+                notify(R.string.error_storage)
+            }
+            loadPlaylists()
+        }
+    }
+
+    private fun notify(@StringRes message: Int) = _library.update { it.copy(notice = message) }
+
+    fun noticeShown() = _library.update { it.copy(notice = null) }
+
     fun goHome() = _library.update { it.copy(pages = listOf(MusicPage.Home)) }
 
     // Music
@@ -169,11 +297,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (songs.isNotEmpty()) start(songs, songs.indices.random(), isShuffled = true)
     }
 
-    private fun start(songs: List<Song>, startAt: Int, isShuffled: Boolean?) {
+    /** Plays files on a server without downloading them, except for those that are on the device anyway. */
+    fun playFromServer(server: Server, files: List<SourceEntry>, startAt: Int) {
+        if (files.isEmpty()) return notify(R.string.nothing_to_play)
+        val file = files[startAt]
+        if (file.isVideo) {
+            val item = ServerFile(server, file).toMediaItem()
+            playVideo(item, PlayingVideo(item.mediaId, file.name.substringBeforeLast('.'), isLandscape = true))
+        } else {
+            startItems(files.map { onDevice(it)?.toMediaItem() ?: ServerFile(server, it).toMediaItem() }, startAt, null)
+        }
+    }
+
+    private fun onDevice(file: SourceEntry): Song? =
+        _library.value.music?.songsNamed(safeFileName(file.name))?.firstOrNull { it.sizeBytes == file.sizeBytes }
+
+    private fun start(songs: List<Song>, startAt: Int, isShuffled: Boolean?) =
+        startItems(songs.map { it.toMediaItem() }, startAt, isShuffled)
+
+    private fun startItems(items: List<MediaItem>, startAt: Int, isShuffled: Boolean?) {
         val controller = controller ?: return
-        if (songs.isEmpty()) return
+        if (items.isEmpty()) return
         if (isShuffled != null) controller.shuffleModeEnabled = isShuffled
-        controller.setMediaItems(songs.map { it.toMediaItem() }, startAt, 0)
+        controller.setMediaItems(items, startAt, 0)
         controller.prepare()
         controller.play()
     }
@@ -238,7 +384,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun restoreMusic() {
         val controller = controller ?: return
         val music = _library.value.music ?: return
-        val isVideoLeftOver = _state.value.video == null && controller.currentMediaItem?.videoId != null
+        val isVideoLeftOver = _state.value.video == null && controller.currentMediaItem?.isVideo == true
         if (controller.mediaItemCount > 0 && !isVideoLeftOver) return
         val saved = memory.loadQueue()?.onlyExisting(music)
         if (saved == null) {
@@ -248,24 +394,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // Not prepared until played, so that Android doesn't show a notification yet.
         controller.stop()
         controller.playWhenReady = false
-        controller.setMediaItems(
-            saved.songIds.mapNotNull { music.song(it)?.toMediaItem() },
-            saved.index,
-            saved.positionMs,
-        )
+        controller.setMediaItems(saved.toMediaItems(music), saved.index, saved.positionMs)
     }
 
     // Videos
 
     fun playVideo(video: Video) {
+        val item = video.toMediaItem()
+        playVideo(item, PlayingVideo(item.mediaId, video.title, video.isLandscape))
+    }
+
+    private fun playVideo(item: MediaItem, video: PlayingVideo) {
         val controller = controller ?: return
         _state.update { it.copy(video = video, isFullScreen = false) }
-        controller.setMediaItem(video.toMediaItem(), memory.videoPosition(video.id))
+        controller.setMediaItem(item, memory.videoPosition(item.mediaId))
         controller.prepare()
         controller.play()
     }
 
-    fun videoPosition(video: Video): Long = memory.videoPosition(video.id)
+    fun videoPosition(video: Video): Long = memory.videoPosition(video.toMediaItem().mediaId)
 
     /** Videos stop when the app isn't visible. Music goes on. */
     fun pauseVideo() {
@@ -282,9 +429,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun saveVideoPosition() {
         val controller = controller ?: return
-        val id = controller.currentMediaItem?.videoId ?: return
+        val item = controller.currentMediaItem?.takeIf { it.isVideo } ?: return
         val duration = controller.duration
-        if (duration != C.TIME_UNSET) memory.saveVideoPosition(id, controller.currentPosition, duration)
+        if (duration != C.TIME_UNSET) memory.saveVideoPosition(item.mediaId, controller.currentPosition, duration)
     }
 
     // What the player is doing
@@ -296,12 +443,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun showPlayerState() {
         val controller = controller ?: return
         val item = controller.currentMediaItem
-        val tags = item?.mediaMetadata
+        // Includes the tags of the file itself, once it has been opened.
+        val tags = if (item == null) null else controller.mediaMetadata
+        val size = controller.videoSize
         val queue = queueOf(controller)
         _state.update { old ->
             old.copy(
+                hasMusic = item?.isMusic == true,
                 songId = item?.songId,
-                title = tags?.title?.toString().orEmpty(),
+                cover = tags?.artworkData,
+                title = tags?.name.orEmpty(),
                 artist = tags?.artist?.toString(),
                 album = tags?.albumTitle?.toString(),
                 isPlaying = controller.isPlaying,
@@ -313,7 +464,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 queue = queue,
                 queueIndex = queue.indexOfFirst { it.playerIndex == controller.currentMediaItemIndex }.coerceAtLeast(0),
                 error = controller.playerError?.let(::describe) ?: unsupportedTrack(controller),
-                isFullScreen = old.isFullScreen && item?.songId != null,
+                isFullScreen = old.isFullScreen && item?.isMusic == true,
+                video = if (size.width > 0) old.video?.copy(isLandscape = size.isLandscape) else old.video,
             )
         }
     }
@@ -322,13 +474,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun queueOf(player: Player): List<QueuedSong> {
         val timeline = player.currentTimeline
-        if (timeline.isEmpty || player.currentMediaItem?.songId == null) return emptyList()
+        if (timeline.isEmpty || player.currentMediaItem?.isMusic != true) return emptyList()
         val isShuffled = player.shuffleModeEnabled
         return generateSequence(timeline.getFirstWindowIndex(isShuffled)) { index ->
             timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, isShuffled).takeIf { it != C.INDEX_UNSET }
         }.map { index ->
-            val tags = player.getMediaItemAt(index).mediaMetadata
-            QueuedSong(index, tags.title?.toString().orEmpty(), tags.artist?.toString())
+            val item = player.getMediaItemAt(index)
+            val tags = item.mediaMetadata
+            QueuedSong(index, item.songId, tags.name, tags.artist?.toString())
         }.toList()
     }
 
@@ -360,3 +513,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 }
 
+/** The title in the tags, or the file name for a file without them. */
+private val MediaMetadata.name: String get() = (title ?: displayTitle)?.toString().orEmpty()
+
+private val VideoSize.isLandscape: Boolean get() = width * pixelWidthHeightRatio >= height

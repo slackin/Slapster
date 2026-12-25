@@ -25,7 +25,8 @@ data class DeviceCopy(
 /** Whether this folder has the same file, going by its name and size. */
 fun TargetFolder.has(file: SourceEntry): Boolean {
     val existing = find(safeFileName(file.name)) ?: return false
-    return !existing.isFolder && existing.sizeBytes == file.sizeBytes
+    // Some DLNA servers don't say how big a file is.
+    return !existing.isFolder && (file.sizeBytes == null || existing.sizeBytes == file.sizeBytes)
 }
 
 /**

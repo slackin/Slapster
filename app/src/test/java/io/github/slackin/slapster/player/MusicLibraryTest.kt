@@ -15,7 +15,7 @@ class MusicLibraryTest {
         albumArtist: String? = null,
         track: Int = 0,
         folder: String = "Music",
-    ) = Song(nextId++, title, artist, albumArtist, album, albumId, track, 1000, folder)
+    ) = Song(nextId++, title, artist, albumArtist, album, albumId, track, 1000, "/storage/0A1B-2C3D/$folder/$title.mp3")
 
     private fun named(name: String) = AlbumArtist.Named(name)
 

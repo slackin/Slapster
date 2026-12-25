@@ -42,13 +42,20 @@ class DownloadService : Service() {
             NotificationChannel(CHANNEL, getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW),
         )
         val notification = notification(queue.items.value)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (_: IllegalStateException) {
+            // Android restarted this in the background but doesn't let it run there.
+            // The downloads continue when the app is opened.
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (worker?.isActive != true) worker = scope.launch { work() }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     /** Android 15 and later limit how long downloads may run in the background. */

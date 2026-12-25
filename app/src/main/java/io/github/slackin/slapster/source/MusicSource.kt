@@ -1,22 +1,28 @@
 package io.github.slackin.slapster.source
 
 import io.github.slackin.slapster.login.Login
+import io.github.slackin.slapster.source.nfs.NfsSource
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 
-enum class Protocol(val label: String) {
-    SMB("SMB / Samba"),
-    NFS("NFS"),
-    DLNA("DLNA"),
+enum class Protocol(val label: String, val needsLogin: Boolean) {
+    SMB("SMB / Samba", needsLogin = true),
+    NFS("NFS", needsLogin = false),
+    DLNA("DLNA", needsLogin = false),
 }
 
 data class Server(
     val protocol: Protocol,
     val address: String,
     val name: String? = null,
+    /** Where a DLNA server describes itself. */
+    val location: String? = null,
 ) {
     val displayName get() = name ?: address
+
+    /** One machine can offer several protocols, each with its own folders and logins. */
+    fun isSameAs(other: Server) = protocol == other.protocol && address == other.address
 }
 
 /**
@@ -38,6 +44,11 @@ private val musicExtensions =
 val SourceEntry.isMusic: Boolean
     get() = !isFolder && name.substringAfterLast('.', "").lowercase() in musicExtensions
 
+private val videoExtensions = setOf("3gp", "avi", "flv", "m4v", "mkv", "mov", "mp4", "mpeg", "mpg", "ts", "webm")
+
+val SourceEntry.isVideo: Boolean
+    get() = !isFolder && name.substringAfterLast('.', "").lowercase() in videoExtensions
+
 /** The only exception a [MusicSource] throws, whatever its protocol. */
 class SourceException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {
     enum class Reason {
@@ -48,6 +59,12 @@ class SourceException(val reason: Reason, cause: Throwable? = null) : IOExceptio
 
         /** The login worked, but the server won't say which shares it has. */
         SHARES_HIDDEN,
+
+        /** Usually because the server doesn't allow apps, see [NfsSource]. */
+        NFS_REFUSED,
+
+        /** The server doesn't offer the version of NFS that is needed. */
+        NFS_VERSION,
         ACCESS_DENIED,
         NOT_FOUND,
         FILE_CHANGED,
@@ -87,5 +104,6 @@ interface MusicSource : Closeable {
 /** [beforeConnect] runs before each new connection, to pick the network to use. */
 fun Server.open(login: Login, beforeConnect: () -> Unit): MusicSource = when (protocol) {
     Protocol.SMB -> SmbSource(address, login, beforeConnect = beforeConnect)
-    Protocol.NFS, Protocol.DLNA -> throw UnsupportedOperationException("$protocol isn't supported yet")
+    Protocol.NFS -> NfsSource(address, beforeConnect)
+    Protocol.DLNA -> DlnaSource(address, location.orEmpty(), beforeConnect)
 }

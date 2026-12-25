@@ -59,6 +59,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.slackin.slapster.player.MediaIndex
 import io.github.slackin.slapster.player.MediaKind
+import io.github.slackin.slapster.source.Server
+import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.ui.BrowserActions
 import io.github.slackin.slapster.ui.BrowserScreen
 import io.github.slackin.slapster.ui.ChooseFolderDialog
@@ -70,9 +72,11 @@ import io.github.slackin.slapster.ui.LoginScreen
 import io.github.slackin.slapster.ui.MiniPlayer
 import io.github.slackin.slapster.ui.MusicScreen
 import io.github.slackin.slapster.ui.NowPlayingScreen
+import io.github.slackin.slapster.ui.PlaylistDialogs
 import io.github.slackin.slapster.ui.ServersScreen
 import io.github.slackin.slapster.ui.VideoPlayerScreen
 import io.github.slackin.slapster.ui.VideosScreen
+import io.github.slackin.slapster.ui.WhatsNewDialog
 import io.github.slackin.slapster.ui.art
 import io.github.slackin.slapster.ui.suggestedDownloadFolder
 
@@ -92,7 +96,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         // Android remembers a film's orientation even if the app was closed during it.
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        if (savedInstanceState == null) showPlayerIfAsked(intent)
+        if (savedInstanceState == null) {
+            showPlayerIfAsked(intent)
+            (application as SlapsterApplication).downloads.resume()
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) { App(player) }
@@ -125,6 +132,26 @@ private fun App(player: PlayerViewModel) {
     val screenStates = rememberSaveableStateHolder()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { player.checkAccess() }
 
+    val context = LocalContext.current
+    LaunchedEffect(library.notice) {
+        library.notice?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        player.noticeShown()
+    }
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+        player::saveFolderPicked,
+    )
+    library.dialog?.let { dialog ->
+        PlaylistDialogs(
+            dialog,
+            library.playlists,
+            onAnswer = player::answer,
+            onNewPlaylist = player::ask,
+            onChooseFolder = { folderPicker.launch(suggestedDownloadFolder(context)) },
+            onCancel = { player.ask(null) },
+        )
+    }
+
     val video = state.video
     if (video != null) {
         VideoPlayerScreen(video, state, player)
@@ -151,7 +178,7 @@ private fun App(player: PlayerViewModel) {
             } else {
                 AskForAccess(MediaKind.VIDEO, player::checkAccess, content)
             }
-            AppTab.SERVERS -> Box(content) { ServersTab(folderStates = screenStates) }
+            AppTab.SERVERS -> Box(content) { ServersTab(screenStates, player::playFromServer) }
         }
         // There's no room for these above the keyboard on a small screen.
         if (!WindowInsets.isImeVisible) {
@@ -211,7 +238,11 @@ private fun AskForAccess(kind: MediaKind, onAnswer: () -> Unit, modifier: Modifi
 
 /** Browsing servers and downloading from them. */
 @Composable
-private fun ServersTab(folderStates: SaveableStateHolder, model: AppViewModel = viewModel()) {
+private fun ServersTab(
+    folderStates: SaveableStateHolder,
+    onPlay: (Server, List<SourceEntry>, startAt: Int) -> Unit,
+    model: AppViewModel = viewModel(),
+) {
     val state by model.state.collectAsStateWithLifecycle()
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -238,6 +269,9 @@ private fun ServersTab(folderStates: SaveableStateHolder, model: AppViewModel = 
             onChooseFolder = model::openChooser,
             onCancel = model::cancelChoice,
         )
+    }
+    state.whatsNew?.takeUnless { state.isAskingForDownloadFolder }?.let {
+        WhatsNewDialog(it, onDownload = model::downloadNew, onSkip = model::skipNew, onClose = model::closeNew)
     }
     if (state.isAskingForDownloadFolder) {
         ChooseFolderDialog(onChoose = pickFolder, onCancel = model::cancelDownloadFolder)
@@ -290,8 +324,11 @@ private fun ServersTab(folderStates: SaveableStateHolder, model: AppViewModel = 
                 BrowserActions(
                     onBack = model::back,
                     onOpen = model::openFolder,
+                    onPlay = { model.play(it, onPlay) },
+                    onPlayAll = { model.playCurrentFolder(onPlay) },
                     onDownload = model::download,
                     onDownloadAll = model::downloadCurrentFolder,
+                    onFindNew = model::findNew,
                     onToggleDefault = {
                         val message = if (model.toggleDefault()) R.string.default_set else R.string.default_cleared
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

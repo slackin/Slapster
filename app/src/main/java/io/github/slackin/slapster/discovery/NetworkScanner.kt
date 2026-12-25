@@ -95,7 +95,7 @@ class NetworkScanner {
                     val reply = String(packet.data, 0, packet.length)
                     val location = parseMediaServerLocation(reply, sender) ?: continue
                     if (seen.add(sender)) {
-                        onFound(Server(Protocol.DLNA, sender, friendlyName(location)))
+                        onFound(Server(Protocol.DLNA, sender, friendlyName(location), location))
                     }
                 }
             }

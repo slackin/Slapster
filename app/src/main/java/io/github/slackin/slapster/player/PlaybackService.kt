@@ -4,6 +4,7 @@ package io.github.slackin.slapster.player
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Process
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -13,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ControllerInfo
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
@@ -26,10 +28,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val FADE_MS = 10_000L
+private const val FADE_STEPS = 50
 private const val SAVE_INTERVAL_MS = 10_000L
 
 /** Stops trying after this many unplayable files in a row. */
@@ -42,7 +47,8 @@ private const val MAX_SKIPS = 5
  */
 class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
-    private val memory by lazy { (application as SlapsterApplication).playbackMemory }
+    private val app get() = application as SlapsterApplication
+    private val memory get() = app.playbackMemory
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
 
@@ -56,12 +62,15 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        player = ExoPlayer.Builder(this, renderers)
+        val files = MediaDataSource.Factory(this, app.serverConnections)
+        player = ExoPlayer.Builder(this, renderers, DefaultMediaSourceFactory(files))
             .setAudioAttributes(music, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player.setShuffleOrder(StartFirstShuffle())
+        player.audioSessionId = app.sound.audioSession
+        app.sound.open()
         player.addListener(PlayerListener())
 
         val openApp = PendingIntent.getActivity(
@@ -75,6 +84,7 @@ class PlaybackService : MediaSessionService() {
             .setCallback(SessionCallback())
             .build()
 
+        scope.launch { app.sleepTimer.setting.collectLatest(::sleep) }
         scope.launch {
             while (isActive) {
                 delay(SAVE_INTERVAL_MS)
@@ -90,13 +100,32 @@ class PlaybackService : MediaSessionService() {
         scope.cancel()
         session.release()
         player.release()
+        app.sound.release()
+        app.background.launch { app.serverConnections.closeAll() }
         super.onDestroy()
     }
 
+    /** Waits for the timer, and stops playing gently. */
+    private suspend fun sleep(setting: SleepSetting) {
+        player.pauseAtEndOfMediaItems = setting == SleepSetting.EndOfSong
+        if (setting !is SleepSetting.At) return
+        delay(setting.remainingMs - FADE_MS)
+        try {
+            for (step in FADE_STEPS downTo 1) {
+                player.volume = step.toFloat() / FADE_STEPS
+                delay(minOf(FADE_MS, setting.remainingMs) / step)
+            }
+            player.pause()
+            app.sleepTimer.turnOff()
+        } finally {
+            player.volume = 1f
+        }
+    }
+
     private fun saveQueue() {
-        val songs = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).songId ?: return }
-        if (songs.isEmpty()) return
-        memory.saveQueue(SavedQueue(songs, player.currentMediaItemIndex, player.currentPosition))
+        val items = (0 until player.mediaItemCount).map(player::getMediaItemAt)
+        if (items.isEmpty() || !items.all { it.isMusic }) return
+        memory.saveQueue(SavedQueue(items.map { it.mediaId }, player.currentMediaItemIndex, player.currentPosition))
     }
 
     private inner class PlayerListener : Player.Listener {
@@ -111,6 +140,15 @@ class PlaybackService : MediaSessionService() {
             ) {
                 saveQueue()
             }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) app.sleepTimer.turnOff()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // Keeping Wi-Fi awake costs power, so only when it's needed.
+            player.setWakeMode(if (mediaItem?.serverFile != null) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -136,7 +174,9 @@ class PlaybackService : MediaSessionService() {
             mediaSession: MediaSession,
             controller: ControllerInfo,
             mediaItems: List<MediaItem>,
-        ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(mediaItems.mapNotNull { it.withFile() })
+        ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(
+            mediaItems.mapNotNull { it.withFile(isOwnApp = controller.uid == Process.myUid()) },
+        )
 
         /** Continues the last queue, for example when Play is pressed on a headset. */
         override fun onPlaybackResumption(
@@ -151,18 +191,18 @@ class PlaybackService : MediaSessionService() {
                     result.setException(IllegalStateException("Nothing to resume"))
                 } else {
                     val (items, saved) = queue
-                    result.set(MediaItemsWithStartPosition(items.mapNotNull { it.withFile() }, saved.index, saved.positionMs))
+                    result.set(MediaItemsWithStartPosition(items.mapNotNull { it.withFile(isOwnApp = true) }, saved.index, saved.positionMs))
                 }
             }
             return result
         }
 
         private fun loadQueue(): Pair<List<MediaItem>, SavedQueue>? {
-            val index = (application as SlapsterApplication).mediaIndex
+            val index = app.mediaIndex
             if (!index.hasAccess(MediaKind.MUSIC)) return null
             val library = MusicLibrary(index.songs())
             val saved = memory.loadQueue()?.onlyExisting(library) ?: return null
-            return saved.songIds.mapNotNull { library.song(it)?.toMediaItem() } to saved
+            return saved.toMediaItems(library) to saved
         }
     }
 }

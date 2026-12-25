@@ -14,6 +14,10 @@ import java.io.OutputStream
 import java.io.SyncFailedException
 import kotlinx.coroutines.CancellationException
 
+/** Whose folders have IDs like "ABCD-1234:Music", starting with the volume. */
+const val DEVICE_STORAGE = "com.android.externalstorage.documents"
+const val INTERNAL_VOLUME = "primary"
+
 private const val NEARLY_FULL = 1024 * 1024
 
 /**
@@ -38,13 +42,13 @@ class PickedFolder private constructor(
     override fun find(name: String): TargetEntry? = children[name.lowercase()]?.entry
 
     @Synchronized
-    override fun existingFolder(name: String): TargetFolder? {
+    override fun existingFolder(name: String): PickedFolder? {
         val child = children[name.lowercase()]?.takeIf { it.entry.isFolder } ?: return null
         return child.folder ?: PickedFolder(resolver, child.uri).also { child.folder = it }
     }
 
     @Synchronized
-    override fun folder(name: String): TargetFolder {
+    override fun folder(name: String): PickedFolder {
         existingFolder(name)?.let { return it }
         if (find(name) != null) throw StorageException() // A file is in the way.
         storage { add(create(Document.MIME_TYPE_DIR, name), TargetEntry(name, isFolder = true, 0)) }
@@ -83,6 +87,32 @@ class PickedFolder private constructor(
         } finally {
             if (!isFinished) delete(part)
         }
+    }
+
+    /** For small files, such as playlists. Null if there is no such file. */
+    fun read(name: String): ByteArray? {
+        val child = synchronized(this) { children[name.lowercase()] }?.takeUnless { it.entry.isFolder } ?: return null
+        return storage { resolver.openInputStream(child.uri)?.use { it.readBytes() } }
+    }
+
+    /** Creates a small file, or replaces what's in it. */
+    @Synchronized
+    fun write(name: String, content: ByteArray) = storage {
+        val file = children[name.lowercase()]?.uri ?: create("application/octet-stream", name)
+        resolver.openFileDescriptor(file, "wt")!!.use { descriptor ->
+            FileOutputStream(descriptor.fileDescriptor).use {
+                it.write(content)
+                descriptor.fileDescriptor.sync()
+            }
+        }
+        add(file, TargetEntry(name, isFolder = false, content.size.toLong()))
+    }
+
+    @Synchronized
+    fun deleteFile(name: String) {
+        val child = children[name.lowercase()]?.takeUnless { it.entry.isFolder } ?: return
+        storage { DocumentsContract.deleteDocument(resolver, child.uri) }
+        children.remove(name.lowercase())
     }
 
     @Synchronized
@@ -125,7 +155,7 @@ class PickedFolder private constructor(
     }
 
     companion object {
-        fun open(resolver: ContentResolver, tree: Uri): TargetFolder = PickedFolder(
+        fun open(resolver: ContentResolver, tree: Uri): PickedFolder = PickedFolder(
             resolver,
             DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
         )

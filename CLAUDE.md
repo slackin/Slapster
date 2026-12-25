@@ -5,22 +5,25 @@ network servers, downloads it to the player's storage, and plays it.
 
 ## Status
 
-Works, for SMB servers: scanning the network, logging in, browsing, a default
-server and folder that opens on launch, downloading files or whole folders in
-the background, and marking what is already on the device. NFS and DLNA servers are found by the scan but can't be used
-yet. The download queue is in memory only.
+Works, for SMB, NFS and DLNA servers: scanning the network, browsing, a default
+server and folder, downloading files or whole folders in the background (also
+after the app was closed), marking what is already on the device, finding what
+was added since last time, and playing without downloading.
 
-Plays the music and videos on the device: library by artist, album, song and
-folder, search, queue, shuffle, repeat, and background and headset control.
-Not built: playlists, equalizer, subtitles from separate files, and streaming
-from a server. Keep this section current.
+Plays the music and videos on the device: library by artist, album, song, folder
+and playlist, search, queue, shuffle, repeat, equalizer, sleep timer, and
+background and headset control.
+
+Not built: subtitles from separate files, NFS version 4, and matching DLNA files
+with ones that were downloaded another way, as DLNA doesn't give file names.
+Keep this section current.
 
 ## Decisions
 
 - Runs on the player itself. The main target is the Hicel STAR 1 (Innioasis
   G5); other Android devices should work too, so don't hardcode its details.
-- Protocols: SMB/Samba first (the owner's server), then NFS and DLNA. Each one
-  implements `MusicSource`; browsing and transfer code must not depend on a
+- Protocols: SMB/Samba (the owner's server), NFS and DLNA. Each one implements
+  `MusicSource`; browsing and transfer code must not depend on a
   specific protocol.
 - SMB uses smbj, plus Rapid7's dcerpc to list shares.
 - SMB signatures are checked by `NativeCrypto`, not smbj's own Java code, which
@@ -54,6 +57,14 @@ from a server. Keep this section current.
   builds are GPL, which would decide this app's license, so
   `scripts/build-ffmpeg-decoder.sh` makes an LGPL one, `app/libs/*.aar`. Rebuild
   it when changing the Media3 version.
+- Playlists are .m3u8 files in "Playlists" in the save folder, so that they
+  survive reinstalling and work in other players. Other .m3u files are only read.
+- "What's new" compares with a list of what was there last time (`SeenFiles`),
+  because the owner doesn't download everything, and dates on servers mislead.
+- NFS is a small client of our own, version 3 only. Android apps can't use ports
+  below 1024, so servers need the "insecure" option.
+- DLNA links are always opened at the server's known address, as servers with
+  several addresses can send another one.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
 
 ## Main target: STAR 1
@@ -86,7 +97,9 @@ characters, which `SmbSource` turns back into the real ones.
   battery and makes speed measurements misleading.
 - `SmbSourceTest` has tests against a real server, skipped unless
   `SLAPSTER_TEST_SMB_PORT` is set. Use real Samba: impacket's fake server
-  refuses dcerpc's share listing.
+  refuses dcerpc's share listing. `DlnaSourceTest` and `NfsSourceTest` work the
+  same way, with `SLAPSTER_TEST_DLNA_PORT` and `SLAPSTER_TEST_NFS=1`. MiniDLNA and
+  NFS-Ganesha are fine for those.
 - Under WSL, the Linux `adb` can't see USB devices on Windows, and it answers
   on port 5037 for the Windows `adb.exe` too. Run the Windows one on its own
   port: `adb.exe -P 5038 devices`.

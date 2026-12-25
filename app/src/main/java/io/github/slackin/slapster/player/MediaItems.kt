@@ -5,9 +5,11 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import io.github.slackin.slapster.source.isMusic
+import io.github.slackin.slapster.source.isVideo
 
-private const val SONG = "song/"
-private const val VIDEO = "video/"
+internal const val SONG = "song/"
+internal const val VIDEO = "video/"
 
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(SONG + id)
@@ -39,13 +41,18 @@ fun Video.toMediaItem(): MediaItem = MediaItem.Builder()
 val MediaItem.songId: Long? get() = mediaId.idAfter(SONG)
 val MediaItem.videoId: Long? get() = mediaId.idAfter(VIDEO)
 
+val MediaItem.isMusic: Boolean get() = songId != null || serverFile?.entry?.isMusic == true
+val MediaItem.isVideo: Boolean get() = videoId != null || serverFile?.entry?.isVideo == true
+
 /**
  * Adds the file to play. Only the ID is trusted, because other apps can send
- * items to the player too, and shouldn't be able to open files through it.
+ * items to the player too, and shouldn't be able to open files through it, or
+ * to use the server logins ([isOwnApp]).
  */
-fun MediaItem.withFile(): MediaItem? {
+fun MediaItem.withFile(isOwnApp: Boolean): MediaItem? {
     val file = songId?.let { ContentUris.withAppendedId(MediaIndex.collectionFor(MediaKind.MUSIC), it) }
         ?: videoId?.let { ContentUris.withAppendedId(MediaIndex.collectionFor(MediaKind.VIDEO), it) }
+        ?: serverFile?.takeIf { isOwnApp }?.uri
         ?: return null
     return buildUpon().setUri(file).build()
 }

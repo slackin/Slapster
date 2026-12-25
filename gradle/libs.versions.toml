@@ -11,6 +11,7 @@ dcerpc = "0.12.13"
 # When changing this, run scripts/build-ffmpeg-decoder.sh with the same version.
 media3 = "1.11.2"
 junit = "4.13.2"
+json = "20250517"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
@@ -28,6 +29,8 @@ media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "medi
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
 # Adds listing a server's shares, which smbj can't do by itself.
 smbj-rpc = { group = "com.rapid7.client", name = "dcerpc", version.ref = "dcerpc" }
+# Android has its own; this is for tests that run on the computer.
+json = { group = "org.json", name = "json", version.ref = "json" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]

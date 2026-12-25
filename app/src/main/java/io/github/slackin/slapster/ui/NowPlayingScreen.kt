@@ -1,6 +1,9 @@
 package io.github.slackin.slapster.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +40,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -46,11 +55,18 @@ import androidx.media3.common.Player
 import io.github.slackin.slapster.PlayerState
 import io.github.slackin.slapster.PlayerViewModel
 import io.github.slackin.slapster.R
+import io.github.slackin.slapster.SlapsterApplication
 import kotlinx.coroutines.delay
 
 private const val COVER_PX = 600
 private const val THUMBNAIL_PX = 160
 private const val POSITION_INTERVAL_MS = 500L
+
+private enum class Part(@param:StringRes val title: Int) {
+    PLAYER(R.string.now_playing),
+    QUEUE(R.string.queue),
+    EQUALIZER(R.string.equalizer),
+}
 
 /** Follows the position while playing and visible. Seeking and changing songs show right away. */
 @Composable
@@ -74,13 +90,13 @@ private fun PlayerState.fraction(positionMs: Long): Float =
 /** The bar above the tabs. Shows nothing until there is something to play. */
 @Composable
 fun MiniPlayer(state: PlayerState, art: ArtSource?, model: PlayerViewModel) {
-    if (state.songId == null) return
+    if (!state.hasMusic) return
     val position = position(state, model)
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.clickable { model.showFullScreen(true) }) {
             LinearProgressIndicator({ state.fraction(position) }, Modifier.fillMaxWidth().height(2.dp), drawStopIndicator = {})
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Art(art, THUMBNAIL_PX, R.drawable.ic_music, Modifier.size(44.dp))
+                Cover(state, art, THUMBNAIL_PX, Modifier.size(44.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     OneLine(state.title)
                     if (state.error != null) {
@@ -112,32 +128,44 @@ private fun PlayIcon(state: PlayerState, model: PlayerViewModel) {
 
 @Composable
 fun NowPlayingScreen(state: PlayerState, art: ArtSource?, model: PlayerViewModel, modifier: Modifier = Modifier) {
-    var isQueueOpen by rememberSaveable { mutableStateOf(false) }
-    BackHandler { if (isQueueOpen) isQueueOpen = false else model.showFullScreen(false) }
+    var part by rememberSaveable { mutableStateOf(Part.PLAYER) }
+    var isTimerOpen by rememberSaveable { mutableStateOf(false) }
+    val app = LocalContext.current.applicationContext as SlapsterApplication
+    val back = { if (part == Part.PLAYER) model.showFullScreen(false) else part = Part.PLAYER }
+    BackHandler(onBack = back)
+    if (isTimerOpen) SleepTimerDialog(app.sleepTimer, onClose = { isTimerOpen = false })
 
     Column(modifier) {
-        Header(
-            stringResource(if (isQueueOpen) R.string.queue else R.string.now_playing),
-            onBack = { model.showFullScreen(false) },
-        ) {
-            Toggle(R.drawable.ic_queue, R.string.queue, isQueueOpen) { isQueueOpen = !isQueueOpen }
+        Header(stringResource(part.title), sleepLabel(app.sleepTimer), onBack = back) {
+            when (part) {
+                Part.PLAYER -> {
+                    ActionIcon(R.drawable.ic_queue, R.string.queue) { part = Part.QUEUE }
+                    Menu(
+                        R.string.sleep_timer to { isTimerOpen = true },
+                        R.string.equalizer to { part = Part.EQUALIZER },
+                    )
+                }
+                Part.QUEUE -> TextButton(model::saveQueueAsPlaylist) { Text(stringResource(R.string.save_as_playlist)) }
+                Part.EQUALIZER -> Unit
+            }
         }
-        if (isQueueOpen) {
-            Queue(state, model)
-            return@Column
+        when (part) {
+            Part.PLAYER -> Unit
+            Part.QUEUE -> return@Column Queue(state, model)
+            Part.EQUALIZER -> return@Column Equalizer(app.sound)
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
             if (maxWidth > maxHeight) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Art(art, COVER_PX, R.drawable.ic_music, Modifier.fillMaxHeight().padding(vertical = 8.dp).aspectRatio(1f))
+                    Cover(state, art, COVER_PX, Modifier.fillMaxHeight().padding(vertical = 8.dp).aspectRatio(1f))
                     Column(Modifier.weight(1f)) { Controls(state, model) }
                 }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Art(
+                    Cover(
+                        state,
                         art,
                         COVER_PX,
-                        R.drawable.ic_music,
                         Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true),
                     )
                     Controls(state, model)
@@ -146,6 +174,20 @@ fun NowPlayingScreen(state: PlayerState, art: ArtSource?, model: PlayerViewModel
             }
         }
     }
+}
+
+/** Music from a server isn't in Android's index, so its cover comes from the file itself. */
+@Composable
+private fun Cover(state: PlayerState, art: ArtSource?, size: Int, modifier: Modifier) {
+    val cover = state.cover
+    if (state.songId == null && cover != null) {
+        val picture = remember(cover) { BitmapFactory.decodeByteArray(cover, 0, cover.size)?.asImageBitmap() }
+        if (picture != null) {
+            Image(picture, null, modifier.clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            return
+        }
+    }
+    Art(art, size, R.drawable.ic_music, modifier)
 }
 
 @Composable

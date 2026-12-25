@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -21,11 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +32,7 @@ import io.github.slackin.slapster.Screen
 import io.github.slackin.slapster.message
 import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.source.isMusic
+import io.github.slackin.slapster.source.isVideo
 import io.github.slackin.slapster.transfer.DeviceCopy
 import io.github.slackin.slapster.transfer.DownloadItem
 import io.github.slackin.slapster.transfer.DownloadStatus
@@ -49,8 +44,11 @@ private val onDeviceColor = Color(0xFF81C784)
 class BrowserActions(
     val onBack: () -> Unit,
     val onOpen: (SourceEntry) -> Unit,
+    val onPlay: (SourceEntry) -> Unit,
+    val onPlayAll: () -> Unit,
     val onDownload: (SourceEntry) -> Unit,
     val onDownloadAll: () -> Unit,
+    val onFindNew: () -> Unit,
     val onToggleDefault: () -> Unit,
     val onRefresh: () -> Unit,
     val onShowDownloads: () -> Unit,
@@ -70,7 +68,7 @@ fun BrowserScreen(
     modifier: Modifier = Modifier,
 ) {
     val statuses = downloads
-        .filter { it.request.server.address == screen.server.address }
+        .filter { it.request.server.isSameAs(screen.server) }
         .associate { it.request.entry.id to it.status }
 
     Column(modifier) {
@@ -81,7 +79,17 @@ fun BrowserScreen(
                 if (isDefault) R.string.clear_default else R.string.set_default,
                 actions.onToggleDefault,
             )
-            Menu(canDownload = screen.folders.isNotEmpty(), actions)
+            Menu(
+                *listOfNotNull(
+                    (R.string.play_folder to actions.onPlayAll).takeIf { screen.folders.isNotEmpty() },
+                    (R.string.get_new to actions.onFindNew).takeIf { screen.folders.isNotEmpty() },
+                    (R.string.download_folder to actions.onDownloadAll).takeIf { screen.folders.isNotEmpty() },
+                    R.string.refresh to actions.onRefresh,
+                    R.string.downloads to actions.onShowDownloads,
+                    R.string.other_servers to actions.onShowServers,
+                    (R.string.log_out to actions.onLogOut).takeIf { screen.server.protocol.needsLogin },
+                ).toTypedArray(),
+            )
         }
         val entries = screen.entries
         when {
@@ -98,6 +106,17 @@ fun BrowserScreen(
             )
             else -> folderStates.SaveableStateProvider(screen.folders.lastOrNull()?.id.orEmpty()) {
                 LazyColumn {
+                    if (isDefault && screen.folders.isNotEmpty()) {
+                        item(key = "new") {
+                            ListItem(
+                                headlineContent = { Text(stringResource(R.string.get_new)) },
+                                leadingContent = {
+                                    Icon(painterResource(R.drawable.ic_new), null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                modifier = Modifier.clickable(onClick = actions.onFindNew),
+                            )
+                        }
+                    }
                     items(entries, key = { it.id }) { entry -> Entry(entry, onDevice[entry.id], statuses[entry.id], actions) }
                 }
             }
@@ -110,6 +129,7 @@ private fun Entry(entry: SourceEntry, copy: DeviceCopy?, status: DownloadStatus?
     val icon = when {
         entry.isFolder -> R.drawable.ic_folder
         entry.isMusic -> R.drawable.ic_music
+        entry.isVideo -> R.drawable.ic_video
         else -> R.drawable.ic_file
     }
     val size = entry.sizeBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
@@ -119,7 +139,11 @@ private fun Entry(entry: SourceEntry, copy: DeviceCopy?, status: DownloadStatus?
         supportingContent = if (details.isEmpty()) null else ({ Text(details) }),
         leadingContent = { Icon(painterResource(icon), null) },
         trailingContent = { DownloadState(entry, copy?.amount, status, actions) },
-        modifier = if (entry.isFolder) Modifier.clickable { actions.onOpen(entry) } else Modifier,
+        modifier = when {
+            entry.isFolder -> Modifier.clickable { actions.onOpen(entry) }
+            entry.isMusic || entry.isVideo -> Modifier.clickable { actions.onPlay(entry) }
+            else -> Modifier
+        },
     )
 }
 
@@ -167,32 +191,6 @@ private fun DownloadState(
                 stringResource(R.string.download_item, entry.name),
                 tint = MaterialTheme.colorScheme.primary,
             )
-        }
-    }
-}
-
-@Composable
-private fun Menu(canDownload: Boolean, actions: BrowserActions) {
-    var isOpen by remember { mutableStateOf(false) }
-    Box(contentAlignment = Alignment.TopEnd) {
-        ActionIcon(R.drawable.ic_more, R.string.more) { isOpen = true }
-        DropdownMenu(isOpen, onDismissRequest = { isOpen = false }) {
-            val choices = listOfNotNull(
-                (R.string.download_folder to actions.onDownloadAll).takeIf { canDownload },
-                R.string.refresh to actions.onRefresh,
-                R.string.downloads to actions.onShowDownloads,
-                R.string.other_servers to actions.onShowServers,
-                R.string.log_out to actions.onLogOut,
-            )
-            for ((label, action) in choices) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        isOpen = false
-                        action()
-                    },
-                )
-            }
         }
     }
 }

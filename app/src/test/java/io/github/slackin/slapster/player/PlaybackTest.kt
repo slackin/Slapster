@@ -1,5 +1,8 @@
 package io.github.slackin.slapster.player
 
+import io.github.slackin.slapster.source.Protocol
+import io.github.slackin.slapster.source.Server
+import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.ui.formatTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,15 +33,31 @@ class PlaybackTest {
     }
 
     private fun library(vararg ids: Long) =
-        MusicLibrary(ids.map { Song(it, "$it", null, null, null, 1, 0, 1000, "") })
+        MusicLibrary(ids.map { Song(it, "$it", null, null, null, 1, 0, 1000, "/storage/x/$it.mp3") })
+
+    private fun queue(vararg songs: Long, index: Int = 0, positionMs: Long = 0) =
+        SavedQueue(songs.map { "song/$it" }, index, positionMs)
+
+    @Test
+    fun `songs on servers have IDs that say where they are`() {
+        val file = ServerFile(
+            Server(Protocol.SMB, "10.0.0.2", "NAS"),
+            SourceEntry("Music/Ärtist/1 \"x\"?.flac", "1 \"x\"?.flac", isFolder = false, sizeBytes = 5),
+        )
+        assertEquals(file, serverFileOf(file.mediaId))
+        assertNull(serverFileOf("server/{}"))
+        assertNull(serverFileOf("song/1"))
+        val saved = SavedQueue(listOf("song/9", file.mediaId), 1, 700)
+        assertEquals(SavedQueue(listOf(file.mediaId), 0, 700), saved.onlyExisting(library(1)))
+    }
 
     @Test
     fun `a saved queue survives deleted songs`() {
-        val saved = SavedQueue(listOf(1, 2, 3, 4), index = 2, positionMs = 500)
+        val saved = queue(1, 2, 3, 4, index = 2, positionMs = 500)
         assertEquals(saved, saved.onlyExisting(library(1, 2, 3, 4)))
-        assertEquals(SavedQueue(listOf(1, 3), 1, 500), saved.onlyExisting(library(1, 3)))
-        assertEquals("the next song, from its start", SavedQueue(listOf(1, 4), 1, 0), saved.onlyExisting(library(1, 4)))
-        assertEquals(SavedQueue(listOf(1), 0, 0), saved.onlyExisting(library(1)))
+        assertEquals(queue(1, 3, index = 1, positionMs = 500), saved.onlyExisting(library(1, 3)))
+        assertEquals("the next song, from its start", queue(1, 4, index = 1), saved.onlyExisting(library(1, 4)))
+        assertEquals(queue(1), saved.onlyExisting(library(1)))
         assertNull(saved.onlyExisting(library(9)))
     }
 

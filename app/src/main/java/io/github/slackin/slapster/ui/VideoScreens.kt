@@ -45,6 +45,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import io.github.slackin.slapster.PlayerState
 import io.github.slackin.slapster.PlayerViewModel
+import io.github.slackin.slapster.PlayingVideo
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.player.Video
 
@@ -83,7 +84,7 @@ fun VideosScreen(videos: List<Video>?, model: PlayerViewModel, modifier: Modifie
 
 /** Fills the screen, turned to suit the video. */
 @Composable
-fun VideoPlayerScreen(video: Video, state: PlayerState, model: PlayerViewModel) {
+fun VideoPlayerScreen(video: PlayingVideo, state: PlayerState, model: PlayerViewModel) {
     var areControlsVisible by remember { mutableStateOf(false) }
     BackHandler(onBack = model::closeVideo)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.pauseVideo() }

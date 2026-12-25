@@ -3,7 +3,6 @@ package io.github.slackin.slapster.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,14 +13,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,10 +43,12 @@ import androidx.compose.ui.unit.dp
 import io.github.slackin.slapster.LibraryState
 import io.github.slackin.slapster.MusicPage
 import io.github.slackin.slapster.PlayerViewModel
+import io.github.slackin.slapster.PlaylistDialog
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.player.Album
 import io.github.slackin.slapster.player.AlbumArtist
 import io.github.slackin.slapster.player.MusicLibrary
+import io.github.slackin.slapster.player.Playlist
 import io.github.slackin.slapster.player.Song
 
 /** Big enough to look sharp in a list, on any screen. */
@@ -57,6 +58,7 @@ private enum class LibraryTab(@param:StringRes val label: Int) {
     ARTISTS(R.string.artists),
     ALBUMS(R.string.albums),
     SONGS(R.string.songs),
+    PLAYLISTS(R.string.playlists),
     FOLDERS(R.string.folders),
 }
 
@@ -80,11 +82,12 @@ fun MusicScreen(
         // Remembers how far each page was scrolled.
         pageStates.SaveableStateProvider(page.toString()) {
             when (page) {
-                MusicPage.Home -> Home(music, songs)
+                MusicPage.Home -> Home(music, library.playlists, songs)
                 MusicPage.Search -> Search(music, songs)
                 is MusicPage.ArtistPage -> ArtistPage(music, page.artist, songs)
                 is MusicPage.AlbumPage -> AlbumPage(music, page.id, songs)
                 is MusicPage.FolderPage -> FolderPage(music, page.path, songs)
+                is MusicPage.PlaylistPage -> PlaylistPage(library.playlists.firstOrNull { it.id == page.id }, songs)
             }
         }
     }
@@ -96,12 +99,12 @@ private class SongActions(val current: Long?, val model: PlayerViewModel) {
 }
 
 @Composable
-private fun Home(music: MusicLibrary, actions: SongActions) {
+private fun Home(music: MusicLibrary, playlists: List<Playlist>, actions: SongActions) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Header(stringResource(R.string.music)) {
         ActionIcon(R.drawable.ic_search, R.string.search) { actions.open(MusicPage.Search) }
     }
-    SecondaryTabRow(tab) {
+    SecondaryScrollableTabRow(tab, edgePadding = 0.dp, minTabWidth = 72.dp) {
         LibraryTab.entries.forEachIndexed { index, entry ->
             Tab(
                 selected = tab == index,
@@ -134,6 +137,7 @@ private fun Home(music: MusicLibrary, actions: SongActions) {
                 SongRow(song, actions) { actions.model.play(music.songs, index) }
             }
         }
+        LibraryTab.PLAYLISTS -> PlaylistList(playlists, actions)
         LibraryTab.FOLDERS -> LazyColumn {
             items(music.folders, key = { it.path }) { folder ->
                 ListItem(
@@ -202,6 +206,81 @@ private fun FolderPage(music: MusicLibrary, path: String, actions: SongActions) 
 }
 
 @Composable
+private fun PlaylistList(playlists: List<Playlist>, actions: SongActions) {
+    val (own, found) = playlists.partition { it.isOwn }
+    LazyColumn {
+        item(key = "new") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.new_playlist)) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_add), null) },
+                modifier = Modifier.clickable { actions.model.createPlaylist() },
+            )
+        }
+        items(own, key = { it.id }) { PlaylistRow(it, actions) }
+        if (found.isNotEmpty()) {
+            item(key = "found") {
+                Text(
+                    stringResource(R.string.found_playlists),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        items(found, key = { it.id }) { PlaylistRow(it, actions) }
+    }
+}
+
+@Composable
+private fun PlaylistRow(playlist: Playlist, actions: SongActions) {
+    ListItem(
+        headlineContent = { Text(playlist.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(songCount(playlist.songs.size)) },
+        leadingContent = { Icon(painterResource(R.drawable.ic_queue), null) },
+        trailingContent = { AddMenu(playlist.songs, actions) },
+        modifier = Modifier.clickable { actions.open(MusicPage.PlaylistPage(playlist.id)) },
+    )
+}
+
+@Composable
+private fun PlaylistPage(playlist: Playlist?, actions: SongActions) {
+    Header(playlist?.name.orEmpty(), onBack = actions.model::closePage) {
+        if (playlist?.isOwn == true) {
+            Menu(
+                R.string.rename to { actions.model.ask(PlaylistDialog.Rename(playlist)) },
+                R.string.delete_playlist to { actions.model.ask(PlaylistDialog.Delete(playlist)) },
+            )
+        }
+    }
+    if (playlist == null) return
+    LazyColumn {
+        item(key = "play") {
+            PlayButtons(playlist.songs, actions)
+            if (playlist.missing > 0) {
+                Message(pluralStringResource(R.plurals.songs_missing, playlist.missing, playlist.missing))
+            }
+        }
+        // The same song can be in a playlist twice, so only its position is unique.
+        itemsIndexed(playlist.entries) { position, entry ->
+            val song = entry.song ?: return@itemsIndexed
+            val changes = if (playlist.isOwn) {
+                arrayOf(
+                    R.string.move_up to { actions.model.moveInPlaylist(playlist, position, by = -1) },
+                    R.string.move_down to { actions.model.moveInPlaylist(playlist, position, by = 1) },
+                    R.string.remove_from_playlist to { actions.model.removeFromPlaylist(playlist, position) },
+                )
+            } else {
+                emptyArray()
+            }
+            SongRow(song, actions, menu = changes) {
+                val before = playlist.entries.take(position).count { it.song != null }
+                actions.model.play(playlist.songs, before)
+            }
+        }
+    }
+}
+
+@Composable
 private fun Search(music: MusicLibrary, actions: SongActions) {
     var text by rememberSaveable { mutableStateOf("") }
     val found = remember(music, text) { music.search(text) }
@@ -255,6 +334,7 @@ private fun SongRow(
     actions: SongActions,
     supporting: String? = listOfNotNull(song.artist, song.album).joinToString(" · "),
     number: Int? = null,
+    menu: Array<Pair<Int, () -> Unit>> = emptyArray(),
     onClick: () -> Unit,
 ) {
     val color = if (song.id == actions.current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -265,7 +345,7 @@ private fun SongRow(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(song.durationMs))
-                AddMenu(listOf(song), actions)
+                AddMenu(listOf(song), actions, *menu)
             }
         },
         modifier = Modifier.clickable(onClick = onClick),
@@ -273,28 +353,12 @@ private fun SongRow(
 }
 
 @Composable
-private fun AddMenu(songs: List<Song>, actions: SongActions) {
-    var isOpen by remember { mutableStateOf(false) }
-    Box {
-        ActionIcon(R.drawable.ic_more, R.string.more) { isOpen = true }
-        DropdownMenu(isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.play_next)) },
-                onClick = {
-                    isOpen = false
-                    actions.model.playNext(songs)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.add_to_queue)) },
-                onClick = {
-                    isOpen = false
-                    actions.model.addToQueue(songs)
-                },
-            )
-        }
-    }
-}
+private fun AddMenu(songs: List<Song>, actions: SongActions, vararg more: Pair<Int, () -> Unit>) = Menu(
+    R.string.play_next to { actions.model.playNext(songs) },
+    R.string.add_to_queue to { actions.model.addToQueue(songs) },
+    R.string.add_to_playlist to { actions.model.addToPlaylist(songs) },
+    *more,
+)
 
 @Composable
 private fun Cover(album: Album) =

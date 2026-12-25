@@ -12,9 +12,13 @@ data class Song(
     /** Disc number times 1000 plus track number, or 0. */
     val track: Int,
     val durationMs: Long,
-    /** Path without the storage's own name, such as "Music/Green Day/Dookie". */
-    val folder: String,
+    /** Such as "/storage/ABCD-1234/Music/Green Day/Dookie/1.mp3". */
+    val path: String,
+    val sizeBytes: Long = 0,
 ) {
+    /** Path without the storage's own name, such as "Music/Green Day/Dookie". */
+    val folder: String = folderOf(path)
+
     val trackNumber: Int? get() = (track % 1000).takeIf { it > 0 }
 }
 
@@ -64,7 +68,14 @@ class MusicLibrary(songs: List<Song>) {
 
     private val songsById = songs.associateBy { it.id }
 
+    private val songsByPath = songs.associateBy { it.path.lowercase() }
+    private val songsByFileName = songs.groupBy { it.path.substringAfterLast('/').lowercase() }
+
     fun song(id: Long): Song? = songsById[id]
+
+    fun songAt(path: String): Song? = songsByPath[path.lowercase()]
+
+    fun songsNamed(fileName: String): List<Song> = songsByFileName[fileName.lowercase()].orEmpty()
 
     /** Songs with every word of [text] somewhere in their title, artist or album. */
     fun search(text: String): List<Song> {

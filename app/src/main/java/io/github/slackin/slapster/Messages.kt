@@ -11,6 +11,8 @@ val Reason.message: Int
         Reason.ACCOUNT_BLOCKED -> R.string.error_account_blocked
         Reason.UNREACHABLE -> R.string.error_unreachable
         Reason.SHARES_HIDDEN -> R.string.error_shares_hidden
+        Reason.NFS_REFUSED -> R.string.error_nfs_refused
+        Reason.NFS_VERSION -> R.string.error_nfs_version
         Reason.ACCESS_DENIED -> R.string.error_access_denied
         Reason.NOT_FOUND -> R.string.error_not_found
         Reason.FILE_CHANGED -> R.string.error_file_changed

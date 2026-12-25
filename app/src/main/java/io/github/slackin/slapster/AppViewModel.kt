@@ -10,14 +10,20 @@ import io.github.slackin.slapster.source.MusicSource
 import io.github.slackin.slapster.source.Server
 import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.source.SourceException
+import io.github.slackin.slapster.source.isMusic
+import io.github.slackin.slapster.source.isVideo
 import io.github.slackin.slapster.source.open
 import io.github.slackin.slapster.transfer.DeviceCheck
 import io.github.slackin.slapster.transfer.DeviceCopy
 import io.github.slackin.slapster.transfer.DeviceLibrary
 import io.github.slackin.slapster.transfer.DownloadRequest
+import io.github.slackin.slapster.transfer.FileToDownload
+import io.github.slackin.slapster.transfer.FoundFile
 import io.github.slackin.slapster.transfer.OnDevice
 import io.github.slackin.slapster.transfer.PickedFolder
+import io.github.slackin.slapster.transfer.SeenFiles
 import io.github.slackin.slapster.transfer.StorageException
+import io.github.slackin.slapster.transfer.filesBelow
 import io.github.slackin.slapster.transfer.safeFileName
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +37,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Enough for hours, without reading a whole server first. */
+private const val MAX_SONGS_PLAYED = 500
+private const val MAX_FOLDERS_PLAYED = 100
 
 sealed interface Screen {
     data object Servers : Screen
@@ -66,7 +76,29 @@ data class UiState(
     /** By entry ID. Entries that haven't been compared yet are missing. */
     val onDevice: Map<String, DeviceCopy> = emptyMap(),
     val downloadChoice: DownloadChoice? = null,
+    val whatsNew: WhatsNew? = null,
 )
+
+/** The answer to "Get what's new", or how far along finding it is. */
+sealed interface WhatsNew {
+    data class Looking(val foldersRead: Int = 0) : WhatsNew
+
+    /** Nothing to compare with yet. */
+    data class FirstTime(val files: Int) : WhatsNew
+    data object Nothing : WhatsNew
+    data object TooBig : WhatsNew
+    data class Failed(val reason: SourceException.Reason) : WhatsNew
+    data class Found(
+        val server: Server,
+        val folder: Folder,
+        val files: List<FileToDownload>,
+        /** The new folders and files, as they are called in the folder. */
+        val names: List<String>,
+        val sizeBytes: Long,
+        /** Everything there is now, to compare with the next time. */
+        val all: List<FoundFile>,
+    ) : WhatsNew
+}
 
 /** A download the user is about to start. */
 data class DownloadChoice(
@@ -109,6 +141,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var connection: Connection? = null
     private var loading: Job? = null
     private var comparing: Job? = null
+    private var lookingForNew: Job? = null
 
     /** The download folder's contents. Read again when they may have changed. */
     private var library: DeviceLibrary? = null
@@ -161,7 +194,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         loading?.cancel()
         show(Screen.Browser(server, folders))
         loading = viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { app.savedLogins.load(server.address) }
+            val saved = withContext(Dispatchers.IO) { app.logins.find(server) }
             if (saved == null) {
                 show(Screen.LogIn(server, folders))
             } else {
@@ -197,8 +230,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logOut() {
         val server = connection?.server ?: return
-        app.savedLogins.forget(server.address)
-        if (_state.value.defaultFolder?.server?.address == server.address) saveDefault(null)
+        app.logins.forget(server)
+        if (_state.value.defaultFolder?.server?.isSameAs(server) == true) saveDefault(null)
         disconnect()
         showServers()
     }
@@ -235,7 +268,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val isDefault = _state.value.defaultFolder?.isAt(screen) != true
         saveDefault(if (isDefault) DefaultFolder(screen.server, screen.folders) else null)
         if (isDefault) {
-            app.background.launch {
+            rememberFolder(connection.server, screen.folders, connection)
+            if (connection.server.protocol.needsLogin) app.background.launch {
                 app.savedLogins.save(connection.server.address, connection.login)
             }
         }
@@ -257,7 +291,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 show(screen.copy(entries = connection.list(id)))
                 compareWithDevice()
             } catch (e: SourceException) {
-                if (e.isAboutLogin) {
+                if (e.isAboutLogin && connection.server.protocol.needsLogin) {
                     val username = (connection.login as? Login.Account)?.username.orEmpty()
                     show(Screen.LogIn(connection.server, folders, username, failure = e.reason))
                 } else {
@@ -270,6 +304,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Files may have been added or deleted, by a download or another app. */
     fun deviceChanged() {
         library = null
+        // It can also be chosen when making a playlist.
+        _state.update { it.copy(downloadFolder = app.settings.downloadFolder) }
         compareWithDevice()
     }
 
@@ -318,10 +354,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun defaultFoldersOn(server: Server): List<Folder>? =
-        _state.value.defaultFolder?.takeIf { it.server.address == server.address }?.folders
+        _state.value.defaultFolder?.takeIf { it.server.isSameAs(server) }?.folders
 
     private fun connectTo(server: Server, login: Login): Connection {
         disconnect()
+        app.logins.use(server, login)
         val source = server.open(login, beforeConnect = { app.network.use() })
         return Connection(server, login, source).also { connection = it }
     }
@@ -332,6 +369,130 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         comparing?.cancel()
         _state.update { it.copy(onDevice = emptyMap()) }
         app.background.launch { source.close() }
+    }
+
+    // What's new
+
+    fun findNew() {
+        val screen = _state.value.screen as? Screen.Browser ?: return
+        val connection = connection ?: return
+        val folder = screen.folders.lastOrNull() ?: return
+        connection.forgetListed()
+        lookingForNew?.cancel()
+        showNew(WhatsNew.Looking())
+        lookingForNew = viewModelScope.launch(Dispatchers.IO) {
+            val answer = try {
+                val all = filesBelow(screen.folders, connection::list) { showNew(WhatsNew.Looking(it)) }
+                if (all == null) WhatsNew.TooBig else compareWithSeen(connection.server, screen.folders, folder, all)
+            } catch (e: SourceException) {
+                WhatsNew.Failed(e.reason)
+            }
+            ensureActive()
+            showNew(answer)
+        }
+    }
+
+    private suspend fun compareWithSeen(
+        server: Server,
+        folders: List<Folder>,
+        folder: Folder,
+        all: List<FoundFile>,
+    ): WhatsNew {
+        val seen = app.seenFiles.load(server, folder.id)
+        if (seen == null) {
+            app.seenFiles.save(server, folder.id, all)
+            return WhatsNew.FirstTime(all.size)
+        }
+        val onDevice = try {
+            openLibrary()?.index()
+        } catch (_: StorageException) {
+            null // Downloading will report what's wrong.
+        }
+        val new = all.filter { SeenFiles.fingerprint(it.entry.id) !in seen && onDevice?.find(it.entry).isNullOrEmpty() }
+        if (new.isEmpty()) {
+            app.seenFiles.save(server, folder.id, all)
+            return WhatsNew.Nothing
+        }
+        val base = defaultFoldersOn(server)
+        return WhatsNew.Found(
+            server,
+            folder,
+            new.map { FileToDownload(it.entry, downloadPath(it.entry, it.parents, base)) },
+            new.map { it.parents.getOrNull(folders.size)?.name ?: it.entry.name }.distinct(),
+            new.sumOf { it.entry.sizeBytes ?: 0 },
+            all,
+        )
+    }
+
+    fun downloadNew(title: String) {
+        val new = _state.value.whatsNew as? WhatsNew.Found ?: return
+        if (app.settings.downloadFolder == null) {
+            // The list of what's new comes back once there is a folder.
+            _state.update { it.copy(isAskingForDownloadFolder = true) }
+            return
+        }
+        downloadQueue.add(
+            DownloadRequest(new.server, SourceEntry(new.folder.id, title, isFolder = true), emptyList(), new.files),
+        )
+        skipNew()
+    }
+
+    /** Doesn't offer these again. */
+    fun skipNew() {
+        val new = _state.value.whatsNew as? WhatsNew.Found ?: return
+        showNew(null)
+        app.background.launch { app.seenFiles.save(new.server, new.folder.id, new.all) }
+    }
+
+    fun closeNew() {
+        lookingForNew?.cancel()
+        showNew(null)
+    }
+
+    private fun showNew(answer: WhatsNew?) = _state.update { it.copy(whatsNew = answer) }
+
+    /** So that "Get what's new" has something to compare with the first time. */
+    private fun rememberFolder(server: Server, folders: List<Folder>, connection: Connection) {
+        val folder = folders.lastOrNull() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (app.seenFiles.load(server, folder.id) != null) return@launch
+            try {
+                filesBelow(folders, connection::list)?.let { app.seenFiles.save(server, folder.id, it) }
+            } catch (_: SourceException) {
+                // Then the first time only remembers.
+            }
+        }
+    }
+
+    // Playing without downloading
+
+    /** Passes the music in the current folder on to [play], starting with [entry]. */
+    fun play(entry: SourceEntry, play: (Server, List<SourceEntry>, startAt: Int) -> Unit) {
+        val screen = _state.value.screen as? Screen.Browser ?: return
+        val files = if (entry.isVideo) listOf(entry) else screen.entries.orEmpty().filter { it.isMusic }
+        play(screen.server, files, files.indexOf(entry))
+    }
+
+    /** The same for all music in the current folder and those in it, or as much as is sensible. */
+    fun playCurrentFolder(play: (Server, List<SourceEntry>, startAt: Int) -> Unit) {
+        val screen = _state.value.screen as? Screen.Browser ?: return
+        val connection = connection ?: return
+        viewModelScope.launch {
+            val songs = mutableListOf<SourceEntry>()
+            val waiting = ArrayDeque(listOf(screen.folders.lastOrNull()?.id))
+            var read = 0
+            try {
+                while (waiting.isNotEmpty() && songs.size < MAX_SONGS_PLAYED && read++ < MAX_FOLDERS_PLAYED) {
+                    val entries = connection.list(waiting.removeFirst())
+                    songs += entries.filter { it.isMusic }
+                    // Before the others waiting, to keep the order of the server.
+                    waiting.addAll(0, entries.filter { it.isFolder }.map { it.id })
+                }
+            } catch (_: SourceException) {
+                // Play what was found. If that's nothing, the message says so.
+            }
+            play(screen.server, songs, 0)
+        }
     }
 
     // Downloading
@@ -368,7 +529,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val choice = _state.value.downloadChoice ?: return
         showChoice(null)
         val connection = connection ?: return
-        downloadQueue.add(DownloadRequest(connection.server, connection.login, choice.entry, choice.folder))
+        downloadQueue.add(DownloadRequest(connection.server, choice.entry, choice.folder))
     }
 
     fun cancelChoice() = showChoice(null)
@@ -475,7 +636,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 fun DefaultFolder.isAt(screen: Screen.Browser) =
-    server.address == screen.server.address && folders == screen.folders
+    server.isSameAs(screen.server) && folders == screen.folders
 
 /**
  * Where [entry] goes inside the download folder: the folder for a file, or for a

@@ -68,6 +68,16 @@ class Downloader(
         } else {
             planFile(entry, destination)
         }
+        return downloadPlanned()
+    }
+
+    /** Copies only these files. */
+    suspend fun download(files: List<FileToDownload>): DownloadSummary {
+        files.forEach { planFile(it.entry, it.destination) }
+        return downloadPlanned()
+    }
+
+    private suspend fun downloadPlanned(): DownloadSummary {
         advance { it.copy(filesTotal = files.size, bytesTotal = files.sumOf { file -> file.entry.sizeBytes ?: 0 }) }
 
         files.forEachAtOnce(FILES_AT_ONCE, ::downloadFile)

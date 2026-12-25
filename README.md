@@ -3,26 +3,30 @@
 An Android app for music players: download music from your local network
 servers straight to the player, and play it.
 
-**Status:** early development. SMB/Samba servers work; NFS and DLNA don't yet.
-
 ## What it does
 
-- Finds servers on your Wi-Fi network
-- Browses SMB/Samba shares, with a remembered login
-- Opens your chosen server and folder on launch
+- Finds SMB/Samba, NFS and DLNA servers on your Wi-Fi network
+- Opens your chosen server and folder, with a remembered login
 - Marks the files and folders that are already on your device, even if you've
   moved or renamed their folders
-- Lets you pick or create the folder each download goes in
-- Downloads files or whole folders to internal storage or an SD card, with the
-  screen off, picking up again if the connection drops
+- Downloads files or whole folders to internal storage or an SD card, in the
+  folder you pick, also with the screen off or after the app was closed
+- Shows what was added to a folder since last time, to download it in one go
+- Plays from the server without downloading
 - Plays the music and videos on the device, with artists, albums, folders,
-  search, a queue, and control from the lock screen and headsets
-- Remembers your place in music and videos
+  search, a queue, an equalizer, a sleep timer, and lock screen and headset control
+- Makes playlists, as standard .m3u8 files that other players can use, and plays
+  the ones already on your device
 
-## Planned
+## NFS servers
 
-- NFS and DLNA servers
-- Playlists
+Slapster needs NFS version 3. Linux servers refuse apps unless the folder has the
+`insecure` option in `/etc/exports`, because apps can't use the ports that NFS
+expects by default:
+
+```
+/srv/music 192.168.1.0/24(ro,insecure)
+```
 
 ## Odd folder names?
 

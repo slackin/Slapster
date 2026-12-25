@@ -25,13 +25,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.slackin.slapster.R
+import io.github.slackin.slapster.transfer.DEVICE_STORAGE
 import io.github.slackin.slapster.transfer.DownloadItem
 import io.github.slackin.slapster.transfer.DownloadStatus
 import io.github.slackin.slapster.transfer.DownloadSummary
+import io.github.slackin.slapster.transfer.INTERNAL_VOLUME
 import io.github.slackin.slapster.transfer.fraction
-
-private const val DEVICE_STORAGE = "com.android.externalstorage.documents"
-private const val INTERNAL_VOLUME = "primary"
 
 @Composable
 fun DownloadsScreen(

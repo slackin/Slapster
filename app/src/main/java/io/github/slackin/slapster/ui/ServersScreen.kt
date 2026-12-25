@@ -16,7 +16,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.UiState
-import io.github.slackin.slapster.source.Protocol
 import io.github.slackin.slapster.source.Server
 
 @Composable
@@ -47,14 +46,10 @@ fun ServersScreen(
                 }
             }
             items(state.servers, key = { "${it.protocol}/${it.address}" }) { server ->
-                val supported = server.protocol == Protocol.SMB
-                val details = "${server.protocol.label} · ${server.address}"
                 ListItem(
                     headlineContent = { Text(server.displayName) },
-                    supportingContent = {
-                        Text(if (supported) details else stringResource(R.string.not_supported_yet, details))
-                    },
-                    modifier = if (supported) Modifier.clickable { onOpen(server) } else Modifier,
+                    supportingContent = { Text("${server.protocol.label} · ${server.address}") },
+                    modifier = Modifier.clickable { onOpen(server) },
                 )
             }
             if (!state.hasNetwork) {

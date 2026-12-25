@@ -2,6 +2,7 @@ package io.github.slackin.slapster.player
 
 import android.Manifest
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -13,6 +14,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio
 import android.provider.MediaStore.MediaColumns
+import java.io.IOException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -52,6 +54,7 @@ class MediaIndex(private val context: Context) {
             Audio.Media.TRACK,
             Audio.Media.DURATION,
             MediaColumns.DATA,
+            MediaColumns.SIZE,
             albumArtist,
         )
         return query(MediaKind.MUSIC, columns, "${Audio.Media.IS_MUSIC} != 0") { row ->
@@ -63,8 +66,9 @@ class MediaIndex(private val context: Context) {
                 albumId = row.getLong(4),
                 track = row.getInt(5),
                 durationMs = row.getLong(6),
-                folder = folderOf(row.getString(7).orEmpty()),
-                albumArtist = if (albumArtist == null) null else row.tag(8),
+                path = row.getString(7).orEmpty(),
+                albumArtist = if (albumArtist == null) null else row.tag(9),
+                sizeBytes = row.getLong(8),
             )
         }
     }
@@ -89,8 +93,28 @@ class MediaIndex(private val context: Context) {
         }.sortedBy { it.title.lowercase() }
     }
 
-    private fun <T> query(kind: MediaKind, columns: List<String>, where: String?, read: (Cursor) -> T): List<T> {
-        val cursor = resolver.query(collectionFor(kind), columns.toTypedArray(), where, null, null)
+    /** The .m3u and .m3u8 files on the device: their paths, and what's in them. */
+    fun playlistFiles(): List<Pair<String, ByteArray>> {
+        val files = MediaStore.Files.getContentUri("external")
+        val where = "${MediaColumns.DATA} LIKE '%.m3u' OR ${MediaColumns.DATA} LIKE '%.m3u8'"
+        return query(files, listOf(MediaColumns._ID, MediaColumns.DATA), where) { row ->
+            row.getString(1).orEmpty() to ContentUris.withAppendedId(files, row.getLong(0))
+        }.mapNotNull { (path, uri) ->
+            try {
+                resolver.openInputStream(uri)?.use { path to it.readBytes() }
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+    }
+
+    private fun <T> query(kind: MediaKind, columns: List<String>, where: String?, read: (Cursor) -> T): List<T> =
+        query(collectionFor(kind), columns, where, read)
+
+    private fun <T> query(collection: Uri, columns: List<String>, where: String?, read: (Cursor) -> T): List<T> {
+        val cursor = resolver.query(collection, columns.toTypedArray(), where, null, null)
         return cursor?.use { generateSequence { if (it.moveToNext()) read(it) else null }.toList() }.orEmpty()
     }
 

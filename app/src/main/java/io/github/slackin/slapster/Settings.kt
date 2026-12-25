@@ -5,8 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import io.github.slackin.slapster.source.Protocol
 import io.github.slackin.slapster.source.Server
+import io.github.slackin.slapster.source.toJson
+import io.github.slackin.slapster.source.toServer
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -53,10 +54,7 @@ class Settings(context: Context) {
     }
 }
 
-private fun DefaultFolder.toJson(): String = JSONObject()
-    .put("protocol", server.protocol.name)
-    .put("address", server.address)
-    .putOpt("name", server.name)
+private fun DefaultFolder.toJson(): String = server.toJson()
     .put("folders", JSONArray(folders.map { JSONObject().put("id", it.id).put("name", it.name) }))
     .toString()
 
@@ -64,17 +62,11 @@ private fun parseDefaultFolder(text: String): DefaultFolder? = try {
     val json = JSONObject(text)
     val folders = json.getJSONArray("folders")
     DefaultFolder(
-        Server(
-            Protocol.valueOf(json.getString("protocol")),
-            json.getString("address"),
-            if (json.has("name")) json.getString("name") else null,
-        ),
+        json.toServer(),
         (0 until folders.length()).map(folders::getJSONObject).map {
             Folder(it.getString("id"), it.getString("name"))
         },
     )
 } catch (_: JSONException) {
-    null
-} catch (_: IllegalArgumentException) {
     null
 }
