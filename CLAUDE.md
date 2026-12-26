@@ -91,6 +91,9 @@ Keep this section current.
 - DLNA links are always opened at the server's known address, as servers with
   several addresses can send another one.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
+- The app ID is `tel.halcyon.slapster`, and can't change any more once the app is on
+  Google Play. Up to 1.2.1 it was `io.github.slackin.slapster`, which the code's
+  packages are still called: `tel.halcyon.slapster/io.github.slackin.slapster.MainActivity`.
 
 ## Website
 

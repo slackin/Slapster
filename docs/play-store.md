@@ -6,8 +6,7 @@ in December 2026. The texts and pictures are in `fastlane/metadata/android/en-US
 ## 1. Create the app
 
 - Name: `title.txt`. Language: English (United States). App, not game. Free.
-- The package name, `io.github.slackin.slapster`, can never change after the first
-  upload.
+- The package name is `tel.halcyon.slapster`. It can never change after this.
 
 ## 2. Signing: do this before the first release
 
@@ -96,7 +95,7 @@ Both need a link to a video:
 
 - Category: Music & Audio. Tags: music player, file sharing.
 - Email address: `appdev@colonialpool.co`, as on the website. Visible to everyone.
-- Website: `https://halcyon.tel/slapster/`
+- Website: `https://halcyon.tel/slapster/`. Terms: `https://halcyon.tel/slapster/terms/`
 - Texts, icon, feature graphic and screenshots: from the metadata folder.
 
 ## 7. Testing before release

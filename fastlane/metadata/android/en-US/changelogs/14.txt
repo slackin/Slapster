@@ -1,0 +1,1 @@
+• Slapster has a new package name, tel.halcyon.slapster, so this version installs as a new app
