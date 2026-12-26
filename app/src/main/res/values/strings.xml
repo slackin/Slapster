@@ -14,6 +14,18 @@
     <string name="allow_videos">Slapster needs your permission to find and play the videos on this device.</string>
     <string name="allow_access">Allow access</string>
 
+    <string name="setup_title">Welcome to Slapster</string>
+    <string name="setup_text">First, choose the folders for your music. Slapster looks in them to show what you already have when you browse your server. Android doesn\'t allow picking a whole card, or Download.</string>
+    <string name="setup_save_folder">Downloads go here, for example Music on the SD card.</string>
+    <string name="other_folders">Other folders</string>
+    <string name="setup_other_folders">Optional. Add them if you also have music or videos in other places.</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="done">Done</string>
+    <string name="skip_setup">Skip for now</string>
+    <string name="choose_save_folder">Choose your save folder</string>
+    <string name="choose_save_folder_text">Then Slapster can show what\'s already on this device.</string>
+
     <string name="about">About Slapster</string>
     <string name="version">Version %1$s</string>
     <string name="free_software">Slapster is free software. You can use, study, share and change it under the terms of the GNU General Public License, version 3. It comes without any warranty.</string>
@@ -21,8 +33,25 @@
     <string name="website_summary">halcyon.tel/slapster</string>
     <string name="source_code">Source code</string>
     <string name="privacy">Privacy</string>
-    <string name="privacy_summary">Slapster doesn\'t collect anything about you</string>
+    <string name="privacy_summary">We only get what you send us as feedback</string>
     <string name="licenses">Licenses</string>
+
+    <string name="send_feedback">Send feedback</string>
+    <string name="send_feedback_summary">Tell us what went wrong, or what you\'d like</string>
+    <string name="shake_for_feedback">Shake the device to send feedback</string>
+    <string name="feedback_message">What\'s on your mind?</string>
+    <string name="feedback_email">Email, if you want an answer</string>
+    <string name="feedback_screenshot">Include this picture of the screen</string>
+    <string name="feedback_screenshot_description">What the screen showed</string>
+    <string name="feedback_details">Goes to Slapster\'s makers, along with: %1$s. We may post your message on GitHub, without your email or the picture.</string>
+    <string name="feedback_shaking">You can turn off shaking in About Slapster.</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sending">Sending…</string>
+    <string name="feedback_sent">Thanks! Your feedback was sent.</string>
+    <string name="feedback_offline">Couldn\'t send it. Check that this device is on the internet, then try again.</string>
+    <string name="feedback_failed">Couldn\'t send it right now. Try again later.</string>
+    <string name="feedback_too_many">You\'ve sent a few already. Try again in an hour.</string>
+    <string name="feedback_bad_email">That email address doesn\'t look right.</string>
 
     <string name="artists">Artists</string>
     <string name="albums">Albums</string>
@@ -36,6 +65,8 @@
     <string name="remove_from_playlist">Remove from playlist</string>
     <string name="save_as_playlist">Save as playlist</string>
     <string name="playlist_saved">Playlist saved</string>
+    <string name="playlist_deleted">Playlist deleted</string>
+    <string name="add_folder_first">To delete it, first add its folder in the Files tab</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="rename">Rename</string>
@@ -116,7 +147,7 @@
     <string name="error_no_sound">This device can\'t play this video\'s sound format.</string>
 
     <string name="add_location">Add a folder</string>
-    <string name="add_location_text">Slapster can manage the folders you pick, and everything in them. Android doesn\'t allow picking a whole card, or Download.</string>
+    <string name="add_location_text">Slapster can manage what\'s in the folders you pick, and recognizes it when you browse your server. Android doesn\'t allow picking a whole card, or Download.</string>
     <string name="save_folder">Save folder</string>
     <string name="remove_location">Remove from this list</string>
     <string name="select">Select</string>

@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,8 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.slackin.slapster.FeedbackViewModel
 import io.github.slackin.slapster.MusicPage
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.SOURCE_CODE
@@ -30,20 +36,34 @@ private const val WEBSITE = "https://halcyon.tel/slapster/"
 private const val LICENSES = "licenses"
 
 @Composable
-fun AboutPage(onOpen: (MusicPage) -> Unit, onBack: () -> Unit) {
+fun AboutPage(onOpen: (MusicPage) -> Unit, onBack: () -> Unit, feedback: FeedbackViewModel = viewModel()) {
+    val feedbackState by feedback.state.collectAsStateWithLifecycle()
+    val about = stringResource(R.string.about)
     val context = LocalContext.current
     val version = (context.applicationContext as SlapsterApplication).version
     // They're numbered to put them in order.
     val licenses = remember { context.assets.list(LICENSES).orEmpty().sorted() }
     val links = LocalUriHandler.current
 
-    Header(stringResource(R.string.about), onBack = onBack)
+    Header(about, onBack = onBack)
     LazyColumn {
         item {
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.version, version), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.free_software), Modifier.padding(top = 12.dp))
+            }
+        }
+        item {
+            Row(stringResource(R.string.send_feedback), stringResource(R.string.send_feedback_summary)) { feedback.open(about) }
+        }
+        feedbackState.opensWhenShaken?.let { isOn ->
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.shake_for_feedback)) },
+                    trailingContent = { Switch(isOn, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(isOn, role = Role.Switch, onValueChange = feedback::openWhenShaken),
+                )
             }
         }
         item { Row(stringResource(R.string.website), stringResource(R.string.website_summary)) { links.openUri(WEBSITE) } }

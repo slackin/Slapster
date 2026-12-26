@@ -30,6 +30,7 @@
   <p class="meta">You need an Android phone, tablet or music player with Android 8 or newer.</p>
   <ul class="toc">
     <li><a href="#install">Install</a></li>
+    <li><a href="#folders">Choose your folders</a></li>
     <li><a href="#connect">Connect to your server</a></li>
     <li><a href="#download">Download music</a></li>
     <li><a href="#play">Play it</a></li>
@@ -66,6 +67,16 @@
     save folder, and your music and playlists are there again. Then uninstall the old one. In Android’s app settings, it’s the one with
     the lower version number.</p>
 
+  <h2 id="folders">Choose your folders</h2>
+  <p>The first time you open Slapster, it asks for two things:</p>
+  <ul>
+    <li><b>Save folder</b> is where downloads go, such as <b>Music</b> on your SD card. Tap <b>Choose</b>, open the folder, and
+      confirm at the bottom. Android doesn’t allow a whole card, or the Download folder.</li>
+    <li><b>Other folders</b> are optional. Add them if you also have music or videos in other places.</li>
+  </ul>
+  <p>Slapster looks in all of them to show what’s already on your device when you browse your server. If you skipped this, tap
+    <b>Choose your save folder</b> in the Servers tab. To add more folders later, use <b>Add a folder</b> in the <b>Files</b> tab.</p>
+
   <h2 id="connect">Connect to your server</h2>
   <ol>
     <li>Connect your device to the same Wi-Fi network as your server.</li>
@@ -82,18 +93,22 @@
 
   <h2 id="download">Download music</h2>
   <ul>
-    <li>Tap the arrow next to a song, album or artist. The first time, you choose where music goes, such as <b>Music</b> on
-      your SD card. Android doesn’t allow a whole card, or the Download folder.</li>
+    <li>Tap the arrow next to a song, album or artist. Slapster shows where it will go, and you can choose another folder.</li>
     <li>For everything in the folder you’re in, open the <b>⋮</b> menu and choose <b>Download this folder</b>.</li>
     <li>Downloads keep going with the screen off. A check mark shows what’s already on your device.</li>
     <li><b>Get what’s new</b> finds what was added to a folder since last time. The first time, it only takes note of what’s there.</li>
     <li>Tap a song on the server to play it without downloading.</li>
+    <li>Added something on the server? Tap the round arrow at the top to refresh the list. In the list of servers, it looks for them again.</li>
   </ul>
 
   <h2 id="play">Play it</h2>
   <p>The <b>Music</b> and <b>Videos</b> tabs show everything on your device, wherever it came from. Tap the bar at the bottom for the
     big player. Its <b>⋮</b> menu has the equalizer and the sleep timer. The <b>⋮</b> next to an album or song adds it to the queue
     or to a playlist.</p>
+  <h3 id="playlists">Delete a playlist</h3>
+  <p>In the <b>Playlists</b> tab, choose <b>Delete playlist</b> from its <b>⋮</b> menu, or open it and tap the trash can. The songs in
+    it stay on your device. This also works for playlists that came with your music. If one is outside the folders you chose, Android
+    asks you once more. Before Android 11, first add its folder in the <b>Files</b> tab.</p>
 
   <h2 id="files">Files</h2>
   <p>The <b>Files</b> tab can move, copy, rename and delete what’s in your save folder. Tap <b>Add a folder</b> to manage others.
@@ -134,13 +149,17 @@ catia:mappings = 0x22:0xf022,0x2a:0xf02a,0x3a:0xf03a,0x3c:0xf03c,0x3e:0xf03e,0x3
     <a href="https://github.com/slackin/Slapster/issues">tell us</a> what kind of file it is, and what the message says.</p>
 
   <h2 id="contact">Contact</h2>
-  <p>For problems and ideas, <a href="https://github.com/slackin/Slapster/issues">open an issue on GitHub</a>. Everyone can read those,
+  <p>Shake your device while Slapster is open, and tell us what’s wrong or what you’d like. You can include a picture of the screen, and
+    your email address if you want an answer. <b>Send feedback</b> in <b>About Slapster</b>, in the <b>⋮</b> menu of the Music tab, does the
+    same. That’s also where you can turn off shaking.</p>
+  <p>You can also <a href="https://github.com/slackin/Slapster/issues">open an issue on GitHub</a>. Everyone can read those,
     so leave out passwords and other private things. Or email <a href="mailto:appdev@colonialpool.co">appdev@colonialpool.co</a>.</p>
 </main>
 
 <footer class="site-footer">
   <div class="wrap">
     <span>Slapster by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="https://app.halcyon.tel/">More apps</a>
     <a href="../support/">Help</a>
     <a href="../privacy/">Privacy policy</a>
     <a href="../terms/">Terms of use</a>

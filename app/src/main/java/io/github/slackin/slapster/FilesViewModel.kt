@@ -142,6 +142,13 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         refresh()
     }
 
+    /** [uri] is null if the user backed out. */
+    fun saveFolderPicked(uri: Uri?) {
+        if (uri == null) return
+        app.settings.setDownloadFolder(uri)
+        refresh()
+    }
+
     /** Only takes it off the list. The folder itself stays as it is. */
     fun removeLocation(location: Uri) {
         app.settings.removeLocation(location)

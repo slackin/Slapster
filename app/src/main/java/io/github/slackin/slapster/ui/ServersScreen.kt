@@ -3,17 +3,19 @@ package io.github.slackin.slapster.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.UiState
 import io.github.slackin.slapster.source.Server
@@ -28,8 +30,14 @@ fun ServersScreen(
 ) {
     Column(modifier) {
         Header(stringResource(R.string.servers_title)) {
-            TextButton(onClick = onScan, enabled = !state.isScanning) {
-                Text(stringResource(if (state.isScanning) R.string.scanning else R.string.scan_again))
+            if (state.isScanning) {
+                Text(
+                    stringResource(R.string.scanning),
+                    Modifier.padding(end = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                ActionIcon(R.drawable.ic_refresh, R.string.scan_again, onScan)
             }
         }
         if (state.isScanning) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -1,6 +1,8 @@
 package io.github.slackin.slapster.player
 
 import android.content.Context
+import android.content.IntentSender
+import android.os.Build
 import io.github.slackin.slapster.Settings
 import io.github.slackin.slapster.transfer.PickedFolder
 import io.github.slackin.slapster.transfer.devicePath
@@ -16,15 +18,27 @@ data class Playlist(
     /** Only the ones made in this app can be changed. */
     val isOwn: Boolean,
     val entries: List<PlaylistEntry>,
+    /** The file, for ones that weren't made in this app. */
+    val file: PlaylistFile? = null,
 ) {
     val songs: List<Song> get() = entries.mapNotNull { it.song }
     val missing: Int get() = entries.count { it.song == null }
 }
 
+sealed interface DeleteResult {
+    data object Deleted : DeleteResult
+
+    /** Android wants to ask the user first. It then deletes the file by itself. */
+    data class NeedsConsent(val request: IntentSender) : DeleteResult
+
+    /** The user would have to pick the folder that it's in first. */
+    data object NotAllowed : DeleteResult
+}
+
 /**
  * Playlists are .m3u8 files in a "Playlists" folder in the save folder, so that
  * they survive reinstalling the app and work in other players. Playlist files
- * elsewhere on the device can be played, but aren't changed.
+ * elsewhere on the device can be played and deleted, but aren't changed.
  */
 class Playlists(private val context: Context, private val settings: Settings, private val index: MediaIndex) {
     val canCreate: Boolean get() = settings.downloadFolder != null
@@ -45,13 +59,14 @@ class Playlists(private val context: Context, private val settings: Settings, pr
                 }
         }.orEmpty()
         val found = index.playlistFiles()
-            .filter { (path, _) -> folder == null || !path.startsWith("$folder/") }
-            .map { (path, content) ->
+            .filter { folder == null || !it.path.startsWith("$folder/") }
+            .map {
                 Playlist(
-                    path,
-                    path.substringAfterLast('/').substringBeforeLast('.').replace('_', ' '),
+                    it.path,
+                    it.path.substringAfterLast('/').substringBeforeLast('.').replace('_', ' '),
                     isOwn = false,
-                    parseM3u(content, path.substringBeforeLast('/'), library),
+                    parseM3u(it.content, it.path.substringBeforeLast('/'), library),
+                    it,
                 )
             }
             .filter { it.songs.isNotEmpty() }
@@ -81,8 +96,36 @@ class Playlists(private val context: Context, private val settings: Settings, pr
         if (!newName.equals(playlist.name, ignoreCase = true)) files.delete(playlist.name + EXTENSION)
     }
 
-    fun delete(playlist: Playlist) {
-        ownFolder(create = false)?.delete(playlist.name + EXTENSION)
+    /** Deletes the playlist's file. The songs in it stay. */
+    fun delete(playlist: Playlist): DeleteResult {
+        val file = playlist.file
+        return when {
+            file == null -> {
+                ownFolder(create = false)?.delete(playlist.name + EXTENSION)
+                DeleteResult.Deleted
+            }
+            deleteInPickedFolder(file.path) -> DeleteResult.Deleted
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                DeleteResult.NeedsConsent(index.requestToDeletePlaylist(file.mediaId))
+            else -> DeleteResult.NotAllowed
+        }
+    }
+
+    /** Returns false if the file isn't in a folder that the user picked. */
+    private fun deleteInPickedFolder(path: String): Boolean {
+        for (location in settings.locations) {
+            val root = devicePath(location) ?: continue
+            if (!path.startsWith("$root/", ignoreCase = true)) continue
+            val names = path.drop(root.length + 1).split('/')
+            val folder = names.dropLast(1)
+                .fold(PickedFolder.open(context.contentResolver, location) as PickedFolder?) { folder, name ->
+                    folder?.existingFolder(name)
+                }
+            if (folder?.find(names.last())?.isFolder != false) continue
+            folder.delete(names.last())
+            return true
+        }
+        return false
     }
 
     /** [name], or "name (2)" and so on if there already is one. */

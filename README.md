@@ -12,7 +12,7 @@ The website has more, including help: https://halcyon.tel/slapster/
 - Finds SMB/Samba, NFS and DLNA servers on your Wi-Fi network
 - Opens your chosen server and folder, with a remembered login
 - Marks the files and folders that are already on your device, even if you've
-  moved or renamed their folders
+  moved or renamed their folders, or keep them in several places
 - Downloads files or whole folders to internal storage or an SD card, in the
   folder you pick, also with the screen off or after the app was closed
 - Shows what was added to a folder since last time, to download it in one go
@@ -68,7 +68,8 @@ Software Foundation. It is distributed in the hope that it will be useful, but
 without any warranty; without even the implied warranty of merchantability or
 fitness for a particular purpose.
 
-Slapster [doesn't collect anything about you](https://halcyon.tel/slapster/privacy/).
+Slapster [doesn't collect anything about you](https://halcyon.tel/slapster/privacy/),
+except what you choose to send as feedback.
 
 ## Third-party code
 

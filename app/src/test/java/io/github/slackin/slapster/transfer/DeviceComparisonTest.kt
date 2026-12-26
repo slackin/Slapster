@@ -49,6 +49,27 @@ class DeviceComparisonTest {
     }
 
     @Test
+    fun `an album is complete without its playlists, but a folder of playlists isn't`() = runTest {
+        val server = FakeSource(
+            listOf("Album/1.mp3", "Album/album.m3u", "Discs/CD1/1.mp3", "Discs/all.M3U8", "Lists/a.m3u", "Lists/b.m3u")
+                .associate { "Share/$it" to song },
+        )
+        val device = FakeFolder()
+        device.folder("Album").files["1.mp3"] = song
+        device.folder("Discs").folder("CD1").files["1.mp3"] = song
+        device.folder("Lists").files["a.m3u"] = song
+        suspend fun compare(name: String) =
+            DeviceComparison { server.list(it) }.compare("Share/$name", device.existingFolder(name))
+        assertEquals(OnDevice.ALL, compare("Album"))
+        assertEquals(OnDevice.ALL, compare("Discs"))
+        assertEquals(OnDevice.SOME, compare("Lists"))
+
+        device.folder("Album").files["album.m3u"] = song
+        device.folder("Album").files.remove("1.mp3")
+        assertEquals(OnDevice.SOME, compare("Album"))
+    }
+
+    @Test
     fun `folders without any of the files count as not there`() = runTest {
         assertEquals(OnDevice.NONE, compare("Share/Artist", null))
         assertEquals(emptyList<String>(), source.lists)

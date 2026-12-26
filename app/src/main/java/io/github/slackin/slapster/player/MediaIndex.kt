@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.database.Cursor
@@ -14,12 +15,16 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio
 import android.provider.MediaStore.MediaColumns
+import androidx.annotation.RequiresApi
 import java.io.IOException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 enum class MediaKind { MUSIC, VIDEO }
+
+/** An .m3u or .m3u8 file. */
+class PlaylistFile(val path: String, val mediaId: Long, val content: ByteArray)
 
 /**
  * The songs and videos that Android has found on the device, wherever they came
@@ -93,21 +98,31 @@ class MediaIndex(private val context: Context) {
         }.sortedBy { it.title.lowercase() }
     }
 
-    /** The .m3u and .m3u8 files on the device: their paths, and what's in them. */
-    fun playlistFiles(): List<Pair<String, ByteArray>> {
+    /** The .m3u and .m3u8 files on the device. */
+    fun playlistFiles(): List<PlaylistFile> {
         val files = MediaStore.Files.getContentUri("external")
         val where = "${MediaColumns.DATA} LIKE '%.m3u' OR ${MediaColumns.DATA} LIKE '%.m3u8'"
         return query(files, listOf(MediaColumns._ID, MediaColumns.DATA), where) { row ->
-            row.getString(1).orEmpty() to ContentUris.withAppendedId(files, row.getLong(0))
-        }.mapNotNull { (path, uri) ->
+            row.getString(1).orEmpty() to row.getLong(0)
+        }.mapNotNull { (path, id) ->
             try {
-                resolver.openInputStream(uri)?.use { path to it.readBytes() }
+                resolver.openInputStream(ContentUris.withAppendedId(files, id))
+                    ?.use { PlaylistFile(path, id, it.readBytes()) }
             } catch (_: IOException) {
                 null
             } catch (_: SecurityException) {
                 null
             }
         }
+    }
+
+    /** How to have Android ask the user, and then delete the file itself. */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun requestToDeletePlaylist(mediaId: Long): IntentSender {
+        // Android only takes this for media, so not with the address for any kind of file.
+        @Suppress("DEPRECATION") // That's about making playlists.
+        val playlists = Audio.Playlists.getContentUri("external")
+        return MediaStore.createDeleteRequest(resolver, listOf(ContentUris.withAppendedId(playlists, mediaId))).intentSender
     }
 
     private fun <T> query(kind: MediaKind, columns: List<String>, where: String?, read: (Cursor) -> T): List<T> =

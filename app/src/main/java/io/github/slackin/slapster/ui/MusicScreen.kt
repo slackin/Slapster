@@ -122,7 +122,8 @@ private fun Home(music: MusicLibrary, playlists: List<Playlist>, actions: SongAc
             )
         }
     }
-    if (music.songs.isEmpty()) {
+    // Playlists can be left when all music is gone.
+    if (music.songs.isEmpty() && (LibraryTab.entries[tab] != LibraryTab.PLAYLISTS || playlists.isEmpty())) {
         Message(stringResource(R.string.no_music))
         return
     }
@@ -248,7 +249,13 @@ private fun PlaylistRow(playlist: Playlist, actions: SongActions) {
         headlineContent = { Text(playlist.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(songCount(playlist.songs.size)) },
         leadingContent = { Icon(painterResource(R.drawable.ic_queue), null) },
-        trailingContent = { AddMenu(playlist.songs, actions) },
+        trailingContent = {
+            AddMenu(
+                playlist.songs,
+                actions,
+                R.string.delete_playlist to { actions.model.ask(PlaylistDialog.Delete(playlist)) },
+            )
+        },
         modifier = Modifier.clickable { actions.open(MusicPage.PlaylistPage(playlist.id)) },
     )
 }
@@ -256,12 +263,9 @@ private fun PlaylistRow(playlist: Playlist, actions: SongActions) {
 @Composable
 private fun PlaylistPage(playlist: Playlist?, actions: SongActions) {
     Header(playlist?.name.orEmpty(), onBack = actions.model::closePage) {
-        if (playlist?.isOwn == true) {
-            Menu(
-                R.string.rename to { actions.model.ask(PlaylistDialog.Rename(playlist)) },
-                R.string.delete_playlist to { actions.model.ask(PlaylistDialog.Delete(playlist)) },
-            )
-        }
+        if (playlist == null) return@Header
+        ActionIcon(R.drawable.ic_delete, R.string.delete_playlist) { actions.model.ask(PlaylistDialog.Delete(playlist)) }
+        if (playlist.isOwn) Menu(R.string.rename to { actions.model.ask(PlaylistDialog.Rename(playlist)) })
     }
     if (playlist == null) return
     LazyColumn {

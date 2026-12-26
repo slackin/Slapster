@@ -9,13 +9,26 @@ import kotlinx.coroutines.sync.withLock
 
 private const val FOLDERS_READ_AT_ONCE = 4
 
-/** Everything in the download folder, as it was when first looked at. */
-class DeviceLibrary(private val root: TargetFolder) {
+/** A folder on this device that has something from the server in it. */
+data class DevicePlace(
+    val path: List<String>,
+    /** Which of the other folders in [DeviceLibrary] the path starts in. Null for the save folder. */
+    val location: String? = null,
+)
+
+/** Everything in the folders that the user picked, as it was when first looked at. */
+class DeviceLibrary(
+    /** Where downloads go. Null if the user hasn't chosen that yet. */
+    private val saveFolder: DeviceFolder?,
+    /** Other folders to look in, by the name to use in [DevicePlace.location]. */
+    private val others: Map<String, DeviceFolder> = emptyMap(),
+) {
     private val mutex = Mutex()
     private var index: DeviceIndex? = null
 
+    /** Opens a folder inside the save folder. */
     fun folder(path: List<String>): TargetFolder? =
-        path.fold(root as TargetFolder?) { folder, name -> folder?.existingFolder(name) }
+        path.fold(saveFolder) { folder, name -> folder?.existingFolder(name) }
 
     /**
      * Names of the folders in [path], in order. Includes those on the way to
@@ -34,38 +47,60 @@ class DeviceLibrary(private val root: TargetFolder) {
         generateSequence(path) { it.dropLast(1) }
             .first { part -> part.isEmpty() || folder(part) != null || planned.any { it.take(part.size) == part } }
 
-    /** Reads the whole download folder the first time. */
-    suspend fun index(): DeviceIndex = mutex.withLock { index ?: DeviceIndex.read(root).also { index = it } }
+    /** Reads all folders completely the first time. */
+    suspend fun index(): DeviceIndex =
+        mutex.withLock { index ?: DeviceIndex.read(saveFolder, others).also { index = it } }
 }
 
-/** Finds files anywhere in the download folder by name and size. */
-class DeviceIndex private constructor(private val places: Map<Key, List<List<String>>>) {
+/** Finds files anywhere in the user's folders by name and size. */
+class DeviceIndex private constructor(private val places: Map<Key, List<DevicePlace>>) {
     private data class Key(val name: String, val sizeBytes: Long?)
 
-    /** Paths of the folders that have this file. */
-    fun find(file: SourceEntry): List<List<String>> =
+    /** The folders that have this file, starting with those in the save folder. */
+    fun find(file: SourceEntry): List<DevicePlace> =
         places[Key(safeFileName(file.name).lowercase(), file.sizeBytes)].orEmpty()
 
-    companion object {
-        suspend fun read(root: TargetFolder): DeviceIndex {
-            val places = mutableMapOf<Key, MutableList<List<String>>>()
-            var level = listOf(emptyList<String>() to root)
+    private class Reader {
+        val places = mutableMapOf<Key, MutableList<DevicePlace>>()
+
+        /** IDs of the folders read so far, because the user can also pick a folder inside another one. */
+        private val seen = mutableSetOf<String>()
+
+        suspend fun read(root: DeviceFolder, location: String?) {
+            if (!seen.add(root.id)) return
+            var level = listOf(DevicePlace(emptyList(), location) to root)
             repeat(MAX_DEPTH) {
-                val next = mutableListOf<Pair<List<String>, TargetFolder>>()
-                level.forEachAtOnce(FOLDERS_READ_AT_ONCE) { (path, folder) ->
+                val next = mutableListOf<Pair<DevicePlace, DeviceFolder>>()
+                level.forEachAtOnce(FOLDERS_READ_AT_ONCE) { (place, folder) ->
                     currentCoroutineContext().ensureActive()
                     val (folders, files) = folder.entries().partition { it.isFolder }
                     val opened = folders
                         .filterNot { it.name.startsWith(".") }
-                        .mapNotNull { entry -> folder.existingFolder(entry.name)?.let { path + entry.name to it } }
+                        .mapNotNull { entry ->
+                            folder.existingFolder(entry.name)?.let { place.copy(path = place.path + entry.name) to it }
+                        }
                     synchronized(places) {
-                        next += opened
-                        files.forEach { places.getOrPut(Key(it.name.lowercase(), it.sizeBytes)) { mutableListOf() } += path }
+                        next += opened.filter { (_, subfolder) -> seen.add(subfolder.id) }
+                        files.forEach { places.getOrPut(Key(it.name.lowercase(), it.sizeBytes)) { mutableListOf() } += place }
                     }
                 }
                 level = next
             }
-            return DeviceIndex(places)
+        }
+    }
+
+    companion object {
+        suspend fun read(saveFolder: DeviceFolder?, others: Map<String, DeviceFolder>): DeviceIndex {
+            val reader = Reader()
+            if (saveFolder != null) reader.read(saveFolder, location = null)
+            for ((location, folder) in others) {
+                try {
+                    reader.read(folder, location)
+                } catch (_: StorageException) {
+                    // Its SD card may be out. The other folders still count.
+                }
+            }
+            return DeviceIndex(reader.places)
         }
     }
 }

@@ -4,6 +4,8 @@ import io.github.slackin.slapster.forEachAtOnce
 import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.source.SourceException
 import io.github.slackin.slapster.source.isMusic
+import io.github.slackin.slapster.source.isPlaylistFile
+import io.github.slackin.slapster.source.isVideo
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -19,7 +21,7 @@ data class DeviceCopy(
      * For a copy elsewhere, the folder that a file is in or that a folder's
      * contents are in. Null if they are spread out or arranged differently.
      */
-    val folder: List<String>? = null,
+    val folder: DevicePlace? = null,
 )
 
 /** Whether this folder has the same file, going by its name and size. */
@@ -45,9 +47,13 @@ class DeviceComparison(private val list: suspend (folderId: String) -> List<Sour
         val (folders, files) = (listReadable(folderId) ?: return OnDevice.NONE).partition { it.isFolder }
 
         // Of files whose names become the same here, only the first gets downloaded.
-        val present = files.distinctBy { safeFileName(it.name).lowercase() }.groupBy(copy::has)
-        var hasSome = true in present
-        var lacksSome = false in present
+        val expected = files.distinctBy { safeFileName(it.name).lowercase() }
+        // An album is still complete after the user deleted a playlist that came with it.
+        // A folder with nothing but playlists needs them all.
+        val isAlbum = folders.isNotEmpty() || files.any { !isPlaylistFile(it.name) }
+        val needed = expected.filterNot { isAlbum && isPlaylistFile(it.name) }
+        var hasSome = expected.any(copy::has)
+        var lacksSome = !needed.all(copy::has)
 
         for (folder in folders) {
             if (hasSome && lacksSome) break
@@ -93,11 +99,11 @@ private const val MAX_FOLDERS_READ = 100
 
 /**
  * Finds the entries of a server folder on this device: first where downloading
- * would put them, then anywhere in the download folder.
+ * would put them, then anywhere in the folders that the user picked.
  *
  * In the usual place, a folder is complete when nothing is left to download.
- * Elsewhere, only its music counts, because people who arrange their own music
- * often leave out covers and playlists.
+ * Elsewhere, only its music counts, or its videos if it has no music, because
+ * people who arrange their own files often leave out covers and playlists.
  */
 class DeviceCheck(
     private val library: DeviceLibrary,
@@ -107,7 +113,7 @@ class DeviceCheck(
     /** Gets results by entry ID, as soon as they're known. */
     private val onResult: suspend (Map<String, DeviceCopy>) -> Unit,
 ) {
-    private class Song(val file: SourceEntry, val folder: List<String>)
+    private class Media(val file: SourceEntry, val folder: List<String>)
 
     suspend fun check(entries: List<SourceEntry>) {
         val (folders, files) = entries.partition { it.isFolder }
@@ -141,25 +147,31 @@ class DeviceCheck(
 
     /** Null if there is nothing better than the [usual] place, where this much of it was found. */
     private suspend fun findElsewhere(folder: SourceEntry, usual: OnDevice, index: DeviceIndex): DeviceCopy? {
-        val songs = songsIn(folder) ?: return null
-        val places = songs.map { index.find(it.file) }
+        val media = mediaIn(folder) ?: return null
+        val places = media.map { index.find(it.file) }
         val found = places.count { it.isNotEmpty() }
         if (found == 0) return null
 
-        // Where the whole folder must be for a song to be in this place.
-        val roots = songs.zip(places).flatMap { (song, folders) ->
-            folders.filter { it.endsWith(song.folder) }.map { it.dropLast(song.folder.size) }.distinct()
+        // Where the whole folder must be for a file to be in this place.
+        val roots = media.zip(places).flatMap { (file, folders) ->
+            folders.filter { it.path.endsWith(file.folder) }
+                .map { it.copy(path = it.path.dropLast(file.folder.size)) }
+                .distinct()
         }
         val root = roots.groupingBy { it }.eachCount().entries.firstOrNull { it.value == found }?.key
-        val isUsualPlace = root != null && root.lowercase() == destinationOf(folder).lowercase()
-        val amount = if (found == songs.size) OnDevice.ALL else OnDevice.SOME
+        val isUsualPlace = root != null && root.location == null &&
+            root.path.lowercase() == destinationOf(folder).lowercase()
+        val amount = if (found == media.size) OnDevice.ALL else OnDevice.SOME
         if (isUsualPlace || (amount == OnDevice.SOME && usual == OnDevice.SOME)) return null
         return DeviceCopy(amount, isElsewhere = true, root)
     }
 
-    /** All music below [folder], or null if there is too much of it or some can't be read. */
-    private suspend fun songsIn(folder: SourceEntry): List<Song>? {
-        val songs = mutableListOf<Song>()
+    /**
+     * All music below [folder], or all videos if there is no music. Null if there are
+     * too many folders or some can't be read.
+     */
+    private suspend fun mediaIn(folder: SourceEntry): List<Media>? {
+        val media = mutableListOf<Media>()
         val waiting = ArrayDeque(listOf(folder.id to emptyList<String>()))
         var read = 0
         while (waiting.isNotEmpty()) {
@@ -174,12 +186,12 @@ class DeviceCheck(
             for (entry in entries) {
                 if (entry.isFolder) {
                     waiting += entry.id to path + safeFileName(entry.name)
-                } else if (entry.isMusic) {
-                    songs += Song(entry, path)
+                } else if (entry.isMusic || entry.isVideo) {
+                    media += Media(entry, path)
                 }
             }
         }
-        return songs
+        return media.filter { it.file.isMusic }.ifEmpty { media }
     }
 }
 

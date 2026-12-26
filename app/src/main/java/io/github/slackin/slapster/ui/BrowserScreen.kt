@@ -1,6 +1,8 @@
 package io.github.slackin.slapster.ui
 
 import android.text.format.Formatter
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.Screen
 import io.github.slackin.slapster.message
@@ -39,7 +42,7 @@ import io.github.slackin.slapster.transfer.DownloadStatus
 import io.github.slackin.slapster.transfer.OnDevice
 import io.github.slackin.slapster.transfer.safeFileName
 
-private val onDeviceColor = Color(0xFF81C784)
+internal val onDeviceColor = Color(0xFF81C784)
 
 class BrowserActions(
     val onBack: () -> Unit,
@@ -52,6 +55,7 @@ class BrowserActions(
     val onToggleDefault: () -> Unit,
     val onRefresh: () -> Unit,
     val onShowDownloads: () -> Unit,
+    val onChooseFolder: () -> Unit,
     val onShowServers: () -> Unit,
     val onLogOut: () -> Unit,
 )
@@ -60,6 +64,7 @@ class BrowserActions(
 fun BrowserScreen(
     screen: Screen.Browser,
     isDefault: Boolean,
+    hasSaveFolder: Boolean,
     onDevice: Map<String, DeviceCopy>,
     downloads: List<DownloadItem>,
     /** Remembers how far each folder was scrolled. Kept by the caller to outlive this screen. */
@@ -74,6 +79,7 @@ fun BrowserScreen(
     Column(modifier) {
         val path = listOf(screen.server.displayName) + screen.folders.map { it.name }
         Header(path.last(), path.dropLast(1).joinToString(" / "), onBack = actions.onBack) {
+            ActionIcon(R.drawable.ic_refresh, R.string.refresh, actions.onRefresh)
             ActionIcon(
                 if (isDefault) R.drawable.ic_star else R.drawable.ic_star_outline,
                 if (isDefault) R.string.clear_default else R.string.set_default,
@@ -84,7 +90,6 @@ fun BrowserScreen(
                     (R.string.play_folder to actions.onPlayAll).takeIf { screen.folders.isNotEmpty() },
                     (R.string.get_new to actions.onFindNew).takeIf { screen.folders.isNotEmpty() },
                     (R.string.download_folder to actions.onDownloadAll).takeIf { screen.folders.isNotEmpty() },
-                    R.string.refresh to actions.onRefresh,
                     R.string.downloads to actions.onShowDownloads,
                     R.string.other_servers to actions.onShowServers,
                     (R.string.log_out to actions.onLogOut).takeIf { screen.server.protocol.needsLogin },
@@ -106,16 +111,18 @@ fun BrowserScreen(
             )
             else -> folderStates.SaveableStateProvider(screen.folders.lastOrNull()?.id.orEmpty()) {
                 LazyColumn {
-                    if (isDefault && screen.folders.isNotEmpty()) {
-                        item(key = "new") {
-                            ListItem(
-                                headlineContent = { Text(stringResource(R.string.get_new)) },
-                                leadingContent = {
-                                    Icon(painterResource(R.drawable.ic_new), null, tint = MaterialTheme.colorScheme.primary)
-                                },
-                                modifier = Modifier.clickable(onClick = actions.onFindNew),
+                    if (!hasSaveFolder) {
+                        item(key = "choose") {
+                            Suggestion(
+                                R.drawable.ic_folder,
+                                R.string.choose_save_folder,
+                                actions.onChooseFolder,
+                                R.string.choose_save_folder_text,
                             )
                         }
+                    }
+                    if (isDefault && screen.folders.isNotEmpty()) {
+                        item(key = "new") { Suggestion(R.drawable.ic_new, R.string.get_new, actions.onFindNew) }
                     }
                     items(entries, key = { it.id }) { entry -> Entry(entry, onDevice[entry.id], statuses[entry.id], actions) }
                 }
@@ -123,6 +130,20 @@ fun BrowserScreen(
         }
     }
 }
+
+/** Something to do, above the files. */
+@Composable
+private fun Suggestion(
+    @DrawableRes icon: Int,
+    @StringRes title: Int,
+    onClick: () -> Unit,
+    @StringRes details: Int? = null,
+) = ListItem(
+    headlineContent = { Text(stringResource(title)) },
+    supportingContent = details?.let { { Text(stringResource(it)) } },
+    leadingContent = { Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary) },
+    modifier = Modifier.clickable(onClick = onClick),
+)
 
 @Composable
 private fun Entry(entry: SourceEntry, copy: DeviceCopy?, status: DownloadStatus?, actions: BrowserActions) {
@@ -150,9 +171,11 @@ private fun Entry(entry: SourceEntry, copy: DeviceCopy?, status: DownloadStatus?
 /** Says what the check mark or arrow doesn't: that it's incomplete, or in another place. */
 @Composable
 private fun describe(entry: SourceEntry, copy: DeviceCopy): String? {
-    // A folder's name would only repeat what's above it, unless it was renamed.
-    val place = copy.folder?.let {
-        if (entry.isFolder && it.lastOrNull().equals(safeFileName(entry.name), ignoreCase = true)) it.dropLast(1) else it
+    val place = copy.folder?.let { folder ->
+        val path = folder.location?.let { downloadFolderPath(it.toUri()) }.orEmpty() + folder.path
+        // A folder's name would only repeat what's above it, unless it was renamed.
+        val isSameName = entry.isFolder && path.lastOrNull().equals(safeFileName(entry.name), ignoreCase = true)
+        if (isSameName) path.dropLast(1) else path
     }
     val where = when {
         !copy.isElsewhere -> null

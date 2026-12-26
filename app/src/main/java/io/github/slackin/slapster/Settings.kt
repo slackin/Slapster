@@ -20,6 +20,8 @@ data class DefaultFolder(val server: Server, val folders: List<Folder>)
 private const val DEFAULT_FOLDER = "default-folder"
 private const val DOWNLOAD_FOLDER = "download-folder"
 private const val LAST_TAB = "last-tab-name"
+private const val SET_UP = "set-up"
+private const val SHAKING = "shake-for-feedback"
 private const val READ_WRITE =
     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -31,6 +33,17 @@ class Settings(context: Context) {
     var lastTab: String?
         get() = preferences.getString(LAST_TAB, null)
         set(value) = preferences.edit { putString(LAST_TAB, value) }
+
+    /** Whether to ask for folders first. People who chose one in an earlier version don't need that. */
+    val needsSetup: Boolean get() = !preferences.getBoolean(SET_UP, false) && downloadFolder == null
+
+    /** Also when the user skipped it. */
+    fun setupDone() = preferences.edit { putBoolean(SET_UP, true) }
+
+    /** Whether shaking the device opens the feedback dialog. */
+    var isShakingOn: Boolean
+        get() = preferences.getBoolean(SHAKING, true)
+        set(value) = preferences.edit { putBoolean(SHAKING, value) }
 
     var defaultFolder: DefaultFolder?
         get() = preferences.getString(DEFAULT_FOLDER, null)?.let(::parseDefaultFolder)

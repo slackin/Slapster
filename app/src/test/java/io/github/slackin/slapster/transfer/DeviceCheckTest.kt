@@ -18,21 +18,23 @@ class DeviceCheckTest {
             "Music/Live/CD1/1.mp3" to song(11),
             "Music/Live/CD2/1.mp3" to song(12),
             "Music/loose.mp3" to song(20),
+            "Music/Film/film.mkv" to song(30),
+            "Music/Film/film.jpg" to song(31),
         ),
     )
     private val device = FakeFolder()
 
-    private fun put(path: String, size: Int) {
+    private fun put(path: String, size: Int, root: FakeFolder = device) {
         val names = path.split('/')
-        names.dropLast(1).fold(device) { folder, name -> folder.folder(name) }.files[names.last()] = song(size)
+        names.dropLast(1).fold(root) { folder, name -> folder.folder(name) }.files[names.last()] = song(size)
     }
 
     /** What's known about each entry of the Music share. */
-    private suspend fun check(): Map<String, DeviceCopy> {
+    private suspend fun check(library: DeviceLibrary = DeviceLibrary(device)): Map<String, DeviceCopy> {
         val results = mutableMapOf<String, DeviceCopy>()
         val share = listOf(Folder("Music", "Music"))
         DeviceCheck(
-            DeviceLibrary(device),
+            library,
             { source.list(it) },
             destinationOf = { downloadPath(it, share, null) },
             onResult = { results += it },
@@ -41,12 +43,12 @@ class DeviceCheckTest {
     }
 
     private val nowhere = DeviceCopy(OnDevice.NONE)
-    private fun elsewhere(amount: OnDevice, vararg folder: String) = DeviceCopy(amount, true, folder.toList())
+    private fun elsewhere(amount: OnDevice, vararg folder: String) = DeviceCopy(amount, true, DevicePlace(folder.toList()))
 
     @Test
     fun `nothing on the device`() = runTest {
         put("Other/x.mp3", 99)
-        assertEquals(mapOf("Dookie" to nowhere, "Live" to nowhere, "loose.mp3" to nowhere), check())
+        assertEquals(mapOf("Dookie" to nowhere, "Live" to nowhere, "Film" to nowhere, "loose.mp3" to nowhere), check())
     }
 
     @Test
@@ -97,6 +99,65 @@ class DeviceCheckTest {
         put("Green Day/Dookie/1.mp3", 7)
         put("Green Day/Dookie/cover.jpg", 3)
         assertEquals(nowhere, check()["Dookie"])
+    }
+
+    @Test
+    fun `a film is found without its picture`() = runTest {
+        put("Watched/Film/film.mkv", 30)
+        assertEquals(elsewhere(OnDevice.ALL, "Watched", "Film"), check()["Film"])
+    }
+
+    @Test
+    fun `other folders count too, also without a save folder`() = runTest {
+        val phone = FakeFolder("phone:music", "phone")
+        put("Green Day/Dookie/1.mp3", 1, phone)
+        put("Green Day/Dookie/2.mp3", 2, phone)
+        put("loose.mp3", 20, phone)
+        for (saveFolder in listOf(device, null)) {
+            val found = check(DeviceLibrary(saveFolder, mapOf("phone" to phone)))
+            val dookie = DevicePlace(listOf("Green Day", "Dookie"), "phone")
+            assertEquals(DeviceCopy(OnDevice.ALL, true, dookie), found["Dookie"])
+            assertEquals(DeviceCopy(OnDevice.ALL, true, DevicePlace(emptyList(), "phone")), found["loose.mp3"])
+            assertEquals(nowhere, found["Live"])
+        }
+    }
+
+    @Test
+    fun `an album at the usual path of another folder isn't in the usual place`() = runTest {
+        val phone = FakeFolder("phone:music", "phone")
+        put("Dookie/1.mp3", 1, phone)
+        put("Dookie/2.mp3", 2, phone)
+        val found = check(DeviceLibrary(device, mapOf("phone" to phone)))
+        assertEquals(DeviceCopy(OnDevice.ALL, true, DevicePlace(listOf("Dookie"), "phone")), found["Dookie"])
+    }
+
+    @Test
+    fun `a folder that is in another one is only read once`() = runTest {
+        put("Punk/Dookie/1.mp3", 1)
+        put("Punk/Dookie/2.mp3", 2)
+        put("Mix/loose.mp3", 20)
+        val punk = device.existingFolder("Punk")!!
+
+        // The outer one is the save folder.
+        var found = check(DeviceLibrary(device, mapOf("punk" to punk)))
+        assertEquals(elsewhere(OnDevice.ALL, "Punk", "Dookie"), found["Dookie"])
+
+        // The inner one is, which is where the album would be downloaded to.
+        val library = DeviceLibrary(punk, mapOf("card" to device))
+        put("Punk/Dookie/cover.jpg", 3)
+        found = check(library)
+        assertEquals(DeviceCopy(OnDevice.ALL), found["Dookie"])
+        assertEquals(DeviceCopy(OnDevice.ALL, true, DevicePlace(listOf("Mix"), "card")), found["loose.mp3"])
+        assertEquals(1, library.index().find(SourceEntry("", "1.mp3", isFolder = false, sizeBytes = 1)).size)
+    }
+
+    @Test
+    fun `another folder that can't be read doesn't matter`() = runTest {
+        put("Mix/loose.mp3", 20)
+        val gone = object : DeviceFolder by FakeFolder("gone:", "gone") {
+            override fun entries() = throw StorageException()
+        }
+        assertEquals(elsewhere(OnDevice.ALL, "Mix"), check(DeviceLibrary(device, mapOf("gone" to gone)))["loose.mp3"])
     }
 
     @Test

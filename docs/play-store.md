@@ -38,15 +38,22 @@ can't switch between the two without uninstalling, which the website's help expl
 
 - Does the app collect or share any of the required user data types? **Yes**, because of
   "Find missing covers", which sends the names of albums, songs and artists to
-  MusicBrainz.
-- Encrypted in transit? **Yes.** Can users request deletion? **No**: nothing is
-  connected to a person.
-- Data type: **Files and docs**, which includes information about files.
+  MusicBrainz, and feedback.
+- Encrypted in transit? **Yes.** Can users request deletion? **Yes**, since feedback was
+  added in 1.4.0: `https://halcyon.tel/slapster/privacy/#delete`
+- **Files and docs**, which includes information about files, for the covers:
   - **Collected**, not shared: Google doesn't count it as sharing when the user starts
     it and expects it, and the app explains it above the button.
   - Not processed ephemerally, as we can't promise that for MusicBrainz.
   - **Optional**: users can choose.
   - Purpose: **App functionality**.
+- For feedback, all **collected**, not processed ephemerally, **optional**:
+  - **Personal info > Email address**, not shared, for developer communications.
+  - **App activity > Other user-generated content**, the message and the picture of the
+    screen, for app functionality and developer communications. Also **shared**, as we
+    may post the message on GitHub.
+  - **App info and performance > Diagnostics**, the versions, the device's model and the
+    open tab, for app functionality. Also **shared**, for the same reason.
 
 Google counts all data that leaves the device as collected, even if the developers
 never get it. Which type the names belong to isn't clear from its page, so this is our

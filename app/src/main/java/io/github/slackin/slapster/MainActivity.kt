@@ -1,10 +1,13 @@
 package io.github.slackin.slapster
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,6 +20,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
@@ -41,9 +45,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -57,9 +64,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.slackin.slapster.art.artOf
+import io.github.slackin.slapster.feedback.ShakeDetector
+import io.github.slackin.slapster.feedback.screenshot
 import io.github.slackin.slapster.player.MediaIndex
 import io.github.slackin.slapster.player.MediaKind
 import io.github.slackin.slapster.source.Server
@@ -70,6 +80,7 @@ import io.github.slackin.slapster.ui.ChooseFolderDialog
 import io.github.slackin.slapster.ui.DownloadDialog
 import io.github.slackin.slapster.ui.DownloadsBar
 import io.github.slackin.slapster.ui.DownloadsScreen
+import io.github.slackin.slapster.ui.FeedbackDialog
 import io.github.slackin.slapster.ui.FilesScreen
 import io.github.slackin.slapster.ui.FolderChooserScreen
 import io.github.slackin.slapster.ui.LoginScreen
@@ -78,11 +89,13 @@ import io.github.slackin.slapster.ui.MusicScreen
 import io.github.slackin.slapster.ui.NowPlayingScreen
 import io.github.slackin.slapster.ui.PlaylistDialogs
 import io.github.slackin.slapster.ui.ServersScreen
+import io.github.slackin.slapster.ui.SetupScreen
 import io.github.slackin.slapster.ui.VideoPlayerScreen
 import io.github.slackin.slapster.ui.VideosScreen
 import io.github.slackin.slapster.ui.WhatsNewDialog
 import io.github.slackin.slapster.ui.folderOnStorage
 import io.github.slackin.slapster.ui.suggestedDownloadFolder
+import kotlinx.coroutines.launch
 
 private enum class AppTab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     MUSIC(R.string.music, R.drawable.ic_music),
@@ -107,7 +120,11 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { App(player) }
+                Surface(Modifier.fillMaxSize()) {
+                    var screen by remember { mutableStateOf("") }
+                    App(player, onScreen = { screen = it })
+                    FeedbackWhenShaken(screen)
+                }
             }
         }
     }
@@ -127,12 +144,23 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** [onScreen] gets the name of what is shown, to go with feedback. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun App(player: PlayerViewModel) {
+private fun App(player: PlayerViewModel, onScreen: (String) -> Unit) {
     val state by player.state.collectAsStateWithLifecycle()
     val library by player.library.collectAsStateWithLifecycle()
     val settings = (LocalContext.current.applicationContext as SlapsterApplication).settings
+    var isSettingUp by rememberSaveable { mutableStateOf(settings.needsSetup) }
+    if (isSettingUp) {
+        val name = stringResource(R.string.setup_title)
+        SideEffect { onScreen(name) }
+        Setup(Modifier.fillMaxSize().safeDrawingPadding()) {
+            settings.setupDone()
+            isSettingUp = false
+        }
+        return
+    }
     var tab by rememberSaveable {
         mutableStateOf(AppTab.entries.firstOrNull { it.name == settings.lastTab } ?: AppTab.MUSIC)
     }
@@ -148,6 +176,13 @@ private fun App(player: PlayerViewModel) {
         ActivityResultContracts.OpenDocumentTree(),
         player::saveFolderPicked,
     )
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        player.consentGiven(it.resultCode == Activity.RESULT_OK)
+    }
+    LaunchedEffect(library.consentRequest) {
+        library.consentRequest?.let { consent.launch(IntentSenderRequest.Builder(it).build()) }
+        player.consentRequestShown()
+    }
     library.dialog?.let { dialog ->
         PlaylistDialogs(
             dialog,
@@ -160,6 +195,8 @@ private fun App(player: PlayerViewModel) {
     }
 
     val video = state.video
+    val screen = stringResource(if (video == null && state.isFullScreen) R.string.now_playing else tab.label)
+    SideEffect { onScreen(screen) }
     if (video != null) {
         VideoPlayerScreen(video, state, player)
         return
@@ -203,6 +240,37 @@ private fun App(player: PlayerViewModel) {
     }
 }
 
+/** Shaking the device opens a dialog to write to Slapster's makers. The About page opens it too. */
+@Composable
+private fun FeedbackWhenShaken(screen: String, model: FeedbackViewModel = viewModel()) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val window = LocalActivity.current?.window
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentScreen by rememberUpdatedState(screen)
+    if (state.opensWhenShaken == true) {
+        // Only while the app is in front, as the sensor takes power.
+        LifecycleResumeEffect(Unit) {
+            val sensors = context.getSystemService(SensorManager::class.java)
+            val detector = ShakeDetector {
+                // The picture comes first, so that the dialog isn't in it.
+                scope.launch { model.open(currentScreen, window?.screenshot()) }
+            }
+            sensors.registerListener(
+                detector,
+                sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),
+                SensorManager.SENSOR_DELAY_UI,
+            )
+            onPauseOrDispose { sensors.unregisterListener(detector) }
+        }
+    }
+    LaunchedEffect(state.wasSent) {
+        if (state.wasSent) Toast.makeText(context, R.string.feedback_sent, Toast.LENGTH_LONG).show()
+        model.thanked()
+    }
+    if (state.isOpen) FeedbackDialog(state, model)
+}
+
 @Composable
 private fun TabBar(selected: AppTab, onSelect: (AppTab) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -244,6 +312,25 @@ private fun AskForAccess(kind: MediaKind, onAnswer: () -> Unit, modifier: Modifi
         Text(stringResource(if (kind == MediaKind.MUSIC) R.string.allow_music else R.string.allow_videos))
         Button({ request.launch(permission) }) { Text(stringResource(R.string.allow_access)) }
     }
+}
+
+/** Choosing folders when the app is first opened. */
+@Composable
+private fun Setup(modifier: Modifier = Modifier, model: FilesViewModel = viewModel(), onDone: () -> Unit) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val saveFolderPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), model::saveFolderPicked)
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), model::locationPicked)
+    SetupScreen(
+        state.downloadFolder,
+        state.locations - setOfNotNull(state.downloadFolder),
+        onChooseSaveFolder = { saveFolderPicker.launch(suggestedDownloadFolder(context)) },
+        onAddFolder = { folderPicker.launch(folderOnStorage(context, "")) },
+        onRemoveFolder = model::removeLocation,
+        onDone,
+        modifier,
+    )
 }
 
 /** Browsing and rearranging the files on the device. */
@@ -367,6 +454,7 @@ private fun ServersTab(
             is Screen.Browser -> BrowserScreen(
                 screen,
                 isDefault = state.defaultFolder?.isAt(screen) == true,
+                hasSaveFolder = state.downloadFolder != null,
                 state.onDevice,
                 downloads,
                 folderStates,
@@ -384,6 +472,7 @@ private fun ServersTab(
                     },
                     onRefresh = model::refresh,
                     onShowDownloads = { model.showDownloads(true) },
+                    onChooseFolder = pickFolder,
                     onShowServers = model::showServers,
                     onLogOut = model::logOut,
                 ),

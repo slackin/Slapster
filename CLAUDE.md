@@ -5,6 +5,8 @@ network servers, downloads it to the player's storage, and plays it.
 
 ## Status
 
+Asks for the user's folders when it's first opened. Shaking the device sends feedback.
+
 Works, for SMB, NFS and DLNA servers: scanning the network, browsing, a default
 server and folder, downloading files or whole folders in the background (also
 after the app was closed), marking what is already on the device, finding what
@@ -56,9 +58,15 @@ Keep this section current.
   default folder.
 - "On this device" (`DeviceCheck`) goes by name and size, whoever put the file
   there, and is worked out each time, never stored. It looks first where a
-  download would go, where a folder needs every file to count as complete. Then
-  it looks anywhere in the save folder, where only music counts, because the owner
-  rearranges albums into artist folders.
+  download would go, where a folder needs every file to count as complete, except
+  playlists that came with an album, as the user can delete those. Then
+  it looks anywhere in all folders the user picked, where only music counts (or
+  videos, in folders without music), because the owner rearranges albums into
+  artist folders.
+- The app starts with choosing the save folder, and others that have music, because
+  marks were silently missing until the first download. It can be skipped, as the
+  picker doesn't work everywhere. Then the Servers tab keeps suggesting it. Whoever
+  has a save folder already never sees it (`Settings.needsSetup`).
 - Starting a download always shows where it will go, with the choice of another
   or a new folder inside the save folder. New folders are only created by the
   download itself.
@@ -71,7 +79,7 @@ Keep this section current.
   (`Album.isLoose`) never lend each other pictures, because Android files them under
   their folder's name as if they were an album.
 - Missing covers come from MusicBrainz and the Cover Art Archive, only when the user
-  starts it, as it's the only thing that leaves the local network. Only exact names
+  starts it, as only that and feedback leave the local network. Only exact names
   count: no cover is better than a wrong one. They are kept inside the app
   (`CoverStore`), so music files keep their size and their "on this device" marks.
 - MusicBrainz allows one search per second, asks apps to identify themselves with a
@@ -83,7 +91,14 @@ Keep this section current.
   `scripts/build-ffmpeg-decoder.sh` makes our own, under the LGPL, `app/libs/*.aar`. Rebuild
   it when changing the Media3 version.
 - Playlists are .m3u8 files in "Playlists" in the save folder, so that they
-  survive reinstalling and work in other players. Other .m3u files are only read.
+  survive reinstalling and work in other players. Other .m3u files
+  are only read, or deleted: directly in folders the user picked, elsewhere with
+  Android's own question from version 11 on, and not at all before that.
+- Feedback (shaking, or the About page) is POSTed to `site/feedback/index.php`, which
+  emails it to the support address and keeps nothing. It needs no secret, as this
+  repository is public. Everything that is sent is shown first, and what is sent has to
+  match the privacy policy and Google Play's data safety form. It says which tab was
+  open, never the names of servers or folders.
 - "What's new" compares with a list of what was there last time (`SeenFiles`),
   because the owner doesn't download everything, and dates on servers mislead.
 - NFS is a small client of our own, version 3 only. Android apps can't use ports

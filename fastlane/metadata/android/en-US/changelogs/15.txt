@@ -1,0 +1,5 @@
+• Asks for your folders when first opened, so check marks for what you already have are right from the start
+• Check marks also cover other folders you add, not just the save folder
+• Delete any playlist on the device, including ones that came with your music
+• Refresh button for servers and their folders
+• Shake the device to send us feedback. Nothing is sent until you tap Send, and you can turn it off in About Slapster

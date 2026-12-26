@@ -53,6 +53,8 @@ val SourceEntry.isVideo: Boolean
 
 fun isVideoFile(name: String) = name.substringAfterLast('.', "").lowercase() in videoExtensions
 
+fun isPlaylistFile(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8")
+
 /** The only exception a [MusicSource] throws, whatever its protocol. */
 class SourceException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {
     enum class Reason {

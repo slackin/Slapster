@@ -2,6 +2,7 @@ package io.github.slackin.slapster
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.IntentSender
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -16,6 +17,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.slackin.slapster.player.AlbumArtist
+import io.github.slackin.slapster.player.DeleteResult
 import io.github.slackin.slapster.player.MediaKind
 import io.github.slackin.slapster.player.MusicLibrary
 import io.github.slackin.slapster.player.PlaybackService
@@ -83,6 +85,8 @@ data class LibraryState(
     val videos: List<Video>? = null,
     val playlists: List<Playlist> = emptyList(),
     val dialog: PlaylistDialog? = null,
+    /** Android's own question about deleting a playlist, to be shown once. */
+    val consentRequest: IntentSender? = null,
     /** Shown once, briefly. */
     @param:StringRes val notice: Int? = null,
     /** The page shown is the last. */
@@ -228,7 +232,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             } catch (_: StorageException) {
                 emptyList()
             }
-            _library.update { it.copy(playlists = playlists) }
+            val ids = playlists.map { it.id }.toSet()
+            _library.update { state ->
+                // The open one may be gone, or have another name.
+                val pages = state.pages.filter { it !is MusicPage.PlaylistPage || it.id in ids }
+                state.copy(playlists = playlists, pages = pages)
+            }
         }
     }
 
@@ -245,7 +254,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun ask(dialog: PlaylistDialog?) = _library.update {
-        val needsFolder = dialog != null && dialog !is PlaylistDialog.ChooseFolder && !app.playlists.canCreate
+        val savesFile = dialog != null && dialog !is PlaylistDialog.ChooseFolder && dialog !is PlaylistDialog.Delete
+        val needsFolder = savesFile && !app.playlists.canCreate
         it.copy(dialog = if (needsFolder) PlaylistDialog.ChooseFolder(dialog) else dialog)
     }
 
@@ -261,19 +271,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val dialog = _library.value.dialog ?: return
         ask(null)
         val isAdding = dialog is PlaylistDialog.Create || dialog is PlaylistDialog.AddTo
-        changePlaylists(done = if (isAdding) R.string.playlist_saved else null) {
+        changePlaylists(
+            done = if (isAdding) R.string.playlist_saved else null,
+            failed = if (dialog is PlaylistDialog.Delete) R.string.error_files else R.string.error_storage,
+        ) {
             when (dialog) {
                 is PlaylistDialog.Create -> create(name, dialog.songs)
                 is PlaylistDialog.Rename -> rename(dialog.playlist, name)
-                is PlaylistDialog.Delete -> delete(dialog.playlist)
+                is PlaylistDialog.Delete -> when (val result = delete(dialog.playlist)) {
+                    DeleteResult.Deleted -> notify(R.string.playlist_deleted)
+                    is DeleteResult.NeedsConsent -> _library.update { it.copy(consentRequest = result.request) }
+                    DeleteResult.NotAllowed -> notify(R.string.add_folder_first)
+                }
                 is PlaylistDialog.AddTo -> if (playlist != null) {
                     change(playlist, playlist.entries + dialog.songs.map { PlaylistEntry("", it) })
                 }
                 is PlaylistDialog.ChooseFolder -> Unit
             }
         }
-        // Its page is gone, or has another name.
-        if (!isAdding) closePage()
+    }
+
+    fun consentRequestShown() = _library.update { it.copy(consentRequest = null) }
+
+    /** Android has deleted the playlist by now, if the user agreed. */
+    fun consentGiven(isAllowed: Boolean) {
+        if (isAllowed) changePlaylists(done = R.string.playlist_deleted) {}
     }
 
     fun removeFromPlaylist(playlist: Playlist, position: Int) = changePlaylists {
@@ -287,13 +309,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         changePlaylists { change(playlist, entries) }
     }
 
-    private fun changePlaylists(@StringRes done: Int? = null, change: Playlists.() -> Unit) {
+    private fun changePlaylists(
+        @StringRes done: Int? = null,
+        @StringRes failed: Int = R.string.error_storage,
+        change: Playlists.() -> Unit,
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 playlistLock.withLock { app.playlists.change() }
                 if (done != null) notify(done)
             } catch (_: StorageException) {
-                notify(R.string.error_storage)
+                notify(failed)
             }
             loadPlaylists()
         }

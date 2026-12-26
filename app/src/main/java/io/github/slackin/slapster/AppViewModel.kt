@@ -143,7 +143,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var comparing: Job? = null
     private var lookingForNew: Job? = null
 
-    /** The download folder's contents. Read again when they may have changed. */
+    /** What's in the user's folders. Read again when that may have changed. */
     private var library: DeviceLibrary? = null
 
     /** Waiting for the user to choose a download folder. */
@@ -317,7 +317,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val connection = connection ?: return
         // Shares are left out: they are often far more than anyone would download.
         if (screen.folders.isEmpty()) return
-        val library = openLibrary() ?: return
+        val library = openLibrary()
+        if (library == null) {
+            _state.update { it.copy(onDevice = emptyMap()) }
+            return
+        }
         val base = defaultFoldersOn(connection.server)
 
         comparing = viewModelScope.launch(Dispatchers.IO) {
@@ -337,10 +341,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun openLibrary(): DeviceLibrary? = library
-        ?: app.settings.downloadFolder
-            ?.let { DeviceLibrary(PickedFolder.open(app.contentResolver, it)) }
-            ?.also { library = it }
+    /** Null if the user hasn't picked any folder yet. */
+    private fun openLibrary(): DeviceLibrary? {
+        library?.let { return it }
+        val saveFolder = app.settings.downloadFolder
+        val folders = app.settings.locations.associateWith { PickedFolder.open(app.contentResolver, it) }
+        if (folders.isEmpty()) return null
+        return DeviceLibrary(folders[saveFolder], (folders - saveFolder).mapKeys { (uri, _) -> uri.toString() })
+            .also { library = it }
+    }
 
     private suspend fun mark(marks: Map<String, DeviceCopy>) {
         currentCoroutineContext().ensureActive()
@@ -513,8 +522,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val copy = _state.value.onDevice[entry.id]
         val choice = DownloadChoice(
             entry,
-            // What's missing from an album belongs with the rest of it.
-            folder = copy?.folder.takeIf { entry.isFolder && copy?.amount == OnDevice.SOME }
+            // What's missing from an album belongs with the rest of it, if downloads can go there.
+            folder = copy?.folder?.takeIf { entry.isFolder && copy.amount == OnDevice.SOME && it.location == null }?.path
                 ?: downloadPath(entry, parents, defaultFoldersOn(connection.server)),
         )
         if (app.settings.downloadFolder == null) {
