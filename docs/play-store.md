@@ -25,7 +25,7 @@ people can switch between them. By default Google makes a new key, so:
 
 | Question | Answer |
 |---|---|
-| Privacy policy | `https://github.com/slackin/Slapster/blob/main/PRIVACY.md` |
+| Privacy policy | `https://halcyon.tel/slapster/privacy/` |
 | Ads | No |
 | App access | Some features need a login. See the instructions below |
 | Content rating | Category: utility or all other apps. No to every question about content |
@@ -87,13 +87,16 @@ reviewer disagrees, add "User IDs" as collected, required, for app functionality
 > Plays music that the user started, with the screen off or while using other apps.
 > Interrupting it stops the music. It has a media notification with controls.
 
-Both need a link to a video. Upload `foreground-download.mp4` and
-`foreground-playback.mp4` to YouTube as unlisted videos, for example.
+Both need a link to a video:
+
+- Data sync: `https://halcyon.tel/slapster/assets/demo-download-1.mp4`
+- Media playback: `https://halcyon.tel/slapster/assets/demo-playback-1.mp4`
 
 ## 6. Store listing
 
 - Category: Music & Audio. Tags: music player, file sharing.
-- Email address: required, and visible to everyone.
+- Email address: `appdev@colonialpool.co`, as on the website. Visible to everyone.
+- Website: `https://halcyon.tel/slapster/`
 - Texts, icon, feature graphic and screenshots: from the metadata folder.
 
 ## 7. Testing before release
@@ -109,6 +112,7 @@ for production access. Organization accounts don't need this.
 2. `./gradlew :app:bundleRelease :app:assembleRelease`
 3. Upload `app/build/outputs/bundle/release/app-release.aab` to Google Play.
 4. Put `app/build/outputs/apk/release/app-release.apk` on GitHub.
+5. If the site changed, `scripts/deploy-site.sh`.
 
 This needs the signing folder, and `signing.properties=/path/to/signing.properties`
 in `local.properties`.

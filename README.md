@@ -3,6 +3,8 @@
 An Android app for music players: download music from your local network
 servers straight to the player, and play it.
 
+**Website, help and downloads: https://halcyon.tel/slapster/**
+
 ## What it does
 
 - Finds SMB/Samba, NFS and DLNA servers on your Wi-Fi network
@@ -64,7 +66,7 @@ Software Foundation. It is distributed in the hope that it will be useful, but
 without any warranty; without even the implied warranty of merchantability or
 fitness for a particular purpose.
 
-Slapster [doesn't collect anything about you](PRIVACY.md).
+Slapster [doesn't collect anything about you](https://halcyon.tel/slapster/privacy/).
 
 ## Third-party code
 

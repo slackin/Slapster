@@ -17,6 +17,8 @@
     <string name="about">About Slapster</string>
     <string name="version">Version %1$s</string>
     <string name="free_software">Slapster is free software. You can use, study, share and change it under the terms of the GNU General Public License, version 3. It comes without any warranty.</string>
+    <string name="website">Website and help</string>
+    <string name="website_summary">halcyon.tel/slapster</string>
     <string name="source_code">Source code</string>
     <string name="privacy">Privacy</string>
     <string name="privacy_summary">Slapster doesn\'t collect anything about you</string>

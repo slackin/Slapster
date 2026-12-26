@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slapster: your home server’s music, in your pocket</title>
+<meta name="description" content="Slapster is a free Android app that finds the music server in your home (Samba, Windows shares, NAS, NFS or DLNA), downloads albums from it, and plays them anywhere. No ads, no account, open source.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/slapster-1.css">
+<link rel="canonical" href="https://halcyon.tel/slapster/">
+<meta name="theme-color" content="#ffb74d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Slapster: your server's music, in your pocket">
+<meta property="og:description" content="A free Android app that downloads music from your home server, and plays it anywhere.">
+<meta property="og:url" content="https://halcyon.tel/slapster/">
+<meta property="og:image" content="https://halcyon.tel/slapster/assets/og-image-1.png">
+<link rel="preload" href="assets/shrikhand-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="assets/home-1.js" defer></script>
+</head>
+<body class="home">
+<div class="sleeve">
+  <img class="stripes" src="assets/stripes-1.svg" alt="" width="3440" height="860">
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40">Slapster</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./" aria-current="page">Home</a>
+        <a href="support/">Help</a>
+        <a href="privacy/">Privacy</a>
+        <a href="terms/">Terms</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap hero">
+    <div>
+      <h1>Your server’s music, in your pocket.</h1>
+      <p class="lede">Slapster finds the music server in your home, puts your albums on your phone or music player,
+        and plays them wherever you go. It’s free, with no ads and no account.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/slackin/Slapster/releases/latest">Download for Android</a>
+        <span class="soon">Coming soon to Google Play</span>
+      </div>
+      <p class="needs">Android 8 and newer. <a href="support/#install">How to install it</a></p>
+    </div>
+    <figure class="phone">
+      <div class="screen">
+        <video src="assets/demo-home-1.mp4" poster="assets/demo-home-1.jpg" width="600" height="1066" muted loop playsinline preload="metadata"
+          aria-label="Recording: an album is downloaded from a server with two taps, gets a check mark, and is then played from the Music tab."></video>
+      </div>
+      <figcaption>A real recording, with made-up bands. <button type="button" hidden>Pause</button></figcaption>
+    </figure>
+  </div>
+</div>
+
+<main>
+  <section class="section needs-js" aria-labelledby="shelf">
+    <div class="wrap">
+      <h2 id="shelf">Go on, take a record</h2>
+      <p class="intro">This is what the app does all day. Tap what you want for the road.</p>
+      <div class="shelves">
+        <div class="shelf server">
+          <h3>On your server <span>8 albums</span></h3>
+          <ul class="records">
+            <li><button type="button" aria-pressed="false"><img src="assets/night-bus-atlas.jpg" alt="Night Bus Atlas" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/small-hours.jpg" alt="Small Hours" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/field-recordings.jpg" alt="Field Recordings" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/loud-weekend.jpg" alt="Loud Weekend" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/letters-home.jpg" alt="Letters Home" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/after-the-rain-cafe.jpg" alt="After the Rain Cafe" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/zero-g-breakfast.jpg" alt="Zero G Breakfast" width="320" height="320"></button></li>
+            <li><button type="button" aria-pressed="false"><img src="assets/stone-garden.jpg" alt="Stone Garden" width="320" height="320"></button></li>
+          </ul>
+        </div>
+        <div class="shelf player">
+          <h3>On your player <span>0 albums</span></h3>
+          <ul class="records"><li></li><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+        </div>
+      </div>
+      <p class="said" aria-live="polite">Your originals stay where they are. Slapster only ever copies from your server.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="tracks">
+    <div class="wrap">
+      <h2 id="tracks">What’s on it</h2>
+      <div class="sides">
+        <section aria-labelledby="side-a">
+          <h3 id="side-a">Side A: getting the music</h3>
+          <ol class="tracks">
+            <li><span class="no">A1</span><div><b>It finds your server</b><p>Windows shares, Samba, most NAS boxes, NFS and DLNA. It looks through your Wi-Fi by itself.</p></div></li>
+            <li><span class="no">A2</span><div><b>One song or the whole collection</b><p>Four files at a time, also with the screen off. If the Wi-Fi drops, it picks up where it stopped.</p></div></li>
+            <li><span class="no">A3</span><div><b>It knows what you have</b><p>Music that’s already on your device gets a check mark, even if you moved it or renamed its folder.</p></div></li>
+            <li><span class="no">A4</span><div><b>Get what’s new</b><p>One tap finds everything that was added to a folder since last time.</p></div></li>
+            <li><span class="no">A5</span><div><b>Listen first</b><p>Play an album straight from the server before you decide to take it along.</p></div></li>
+            <li><span class="no">A6</span><div><b>Internal storage or SD card</b><p>You pick the folder. Files that are already there are never replaced.</p></div></li>
+          </ol>
+        </section>
+        <section aria-labelledby="side-b">
+          <h3 id="side-b">Side B: playing it</h3>
+          <ol class="tracks">
+            <li><span class="no">B1</span><div><b>A proper music player</b><p>Artists, albums, songs, folders and search, with a queue, shuffle, repeat, and headset and lock screen controls.</p></div></li>
+            <li><span class="no">B2</span><div><b>Plays what you’ve got</b><p>FLAC, MP3, AAC, Ogg, Opus, WAV and more.</p></div></li>
+            <li><span class="no">B3</span><div><b>Sound to your taste</b><p>An equalizer with bass boost, and a sleep timer that fades the music out.</p></div></li>
+            <li><span class="no">B4</span><div><b>Films too</b><p>With Dolby Digital and DTS sound. Videos carry on where you stopped.</p></div></li>
+            <li><span class="no">B5</span><div><b>Playlists that aren’t locked in</b><p>They’re ordinary .m3u8 files that other players can read.</p></div></li>
+            <li><span class="no">B6</span><div><b>Finds missing covers</b><p>If you ask it to, from a free online database run by volunteers.</p></div></li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="sizes">
+    <div class="wrap sizes">
+      <div>
+        <h2 id="sizes">Big phone, little player</h2>
+        <p>Slapster was made on a pocket music player with a 480 × 800 screen, for people who keep their music on an SD card
+          and their phone in the other pocket. Everything fits there, and nothing needs Google’s apps or an account.</p>
+        <p>Running out of room? The Files tab moves albums from internal storage to the card, renames and tidies up,
+          and checks every copy before it lets go of the original.</p>
+      </div>
+      <div class="pair">
+        <figure class="phone">
+          <div class="screen"><img src="assets/files-1.jpg" width="600" height="1067" loading="lazy" alt="The Files tab on a phone, with two folders selected to copy, move or delete."></div>
+          <figcaption>Files, on a phone</figcaption>
+        </figure>
+        <figure class="phone tiny">
+          <div class="screen"><img src="assets/small-player-1.jpg" width="480" height="800" loading="lazy" alt="The album list on a small music player."></div>
+          <figcaption>Albums, on a player</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="servers">
+    <div class="wrap">
+      <h2 id="servers">Works with the server you have</h2>
+      <p class="intro">There’s nothing to install on it. If a computer or box in your home shares files or media, that’s probably enough.</p>
+      <table>
+        <thead><tr><th scope="col">Kind</th><th scope="col">You have it if</th><th scope="col">Good to know</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">SMB / Samba</th><td>You share a folder from Windows, a Mac or Linux, or own nearly any NAS</td>
+            <td>Uses the server’s username and password, or connects as a guest. Saved logins are encrypted on your device.</td></tr>
+          <tr><th scope="row">DLNA</th><td>You run a media server that TVs can play from</td>
+            <td>No login. Albums you copied some other way may not get a check mark, because DLNA doesn’t share file names.</td></tr>
+          <tr><th scope="row">NFS</th><td>You have a Linux or Unix file server</td>
+            <td>Version 3, and the folder needs one <a href="support/#nfs">extra setting</a> to let apps in.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="privacy">
+    <div class="wrap">
+      <h2 id="privacy">It keeps to your house</h2>
+      <ul class="plain">
+        <li><b>No account, no ads, no tracking.</b> We don’t get any data from the app, so there’s nothing to sell or lose.</li>
+        <li><b>It talks to your own servers.</b> Your music and your login go between your server and your device, and nowhere else.</li>
+        <li><b>One exception, and only if you tap it.</b> “Find missing covers” sends the names of those albums, songs and artists to
+          MusicBrainz, a free music database.</li>
+        <li><b>You can check.</b> All of the code is <a href="https://github.com/slackin/Slapster">open for anyone to read</a>.</li>
+      </ul>
+      <p><a href="privacy/">Read the full privacy policy</a></p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="faq">
+    <div class="wrap">
+      <h2 id="faq">Questions people ask</h2>
+      <details class="faq"><summary>Does it come with music?</summary>
+        <p>No. Slapster plays the music you already have, on your device or on a server in your home. It isn’t a streaming service.</p></details>
+      <details class="faq"><summary>What does it cost?</summary>
+        <p>Nothing. It’s free software under the GNU General Public License, version 3: you can use, study, share and change it.</p></details>
+      <details class="faq"><summary>Can I use it without a server?</summary>
+        <p>Yes, as a player for the music and videos that are on your device.</p></details>
+      <details class="faq"><summary>Does it work away from home?</summary>
+        <p>Everything you downloaded does, without any connection. Reaching the server itself only works on your home network.</p></details>
+      <details class="faq"><summary>Can it delete things on my server?</summary>
+        <p>No. It only reads from servers. Moving, renaming and deleting only work on your own device, in the folders you allow.</p></details>
+      <details class="faq"><summary>Is there a version for iPhone?</summary>
+        <p>No, only for Android phones, tablets and music players.</p></details>
+      <details class="faq"><summary>It doesn’t find my server</summary>
+        <p>The <a href="support/#not-found">help page</a> has the usual reasons. If those aren’t it, please
+          <a href="https://github.com/slackin/Slapster/issues">tell us</a>.</p></details>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="fine-print">
+    <div class="wrap">
+      <h2 id="fine-print">Liner notes</h2>
+      <div class="fine">
+        <p><b>Who’s behind it.</b> Slapster is made by <a href="https://halcyon.tel/">Halcyon</a> and published by Colonial Pool Company LLC,
+          102 Normandy Cres, Williamsburg, VA 23185, United States.</p>
+        <p><b>Your music, your rights.</b> Copy only what you’re allowed to. Slapster doesn’t check.</p>
+        <p><b>Thanks to</b> <a href="https://musicbrainz.org/">MusicBrainz</a> and the <a href="https://coverartarchive.org/">Cover Art Archive</a>
+          for the covers, and to the makers of the open source parts, who are listed in the app.</p>
+        <p><b>Names.</b> Android, Google Play, Windows, Dolby, DTS and others are trademarks of their owners. Slapster isn’t affiliated with or
+          endorsed by them. The bands on this page don’t exist, as far as we know.</p>
+      </div>
+      <p>The <a href="terms/">terms of use</a> and <a href="privacy/">privacy policy</a> are the full versions.</p>
+    </div>
+  </section>
+
+  <section class="outro">
+    <h2>Take your records out</h2>
+    <a class="btn" href="https://github.com/slackin/Slapster/releases/latest">Download for Android</a>
+    <p>Free, for Android 8 and newer</p>
+  </section>
+  <div class="bands"></div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Slapster by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="support/">Help</a>
+    <a href="privacy/">Privacy policy</a>
+    <a href="terms/">Terms of use</a>
+    <a href="https://github.com/slackin/Slapster">Source code</a>
+    <a href="mailto:appdev@colonialpool.co">appdev@colonialpool.co</a>
+  </div>
+</footer>
+</body>
+</html>

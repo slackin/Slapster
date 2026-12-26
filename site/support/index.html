@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · Slapster</title>
+<meta name="description" content="How to install Slapster, connect it to your home server, download and play music, and fix common problems.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/slapster-1.css">
+<link rel="canonical" href="https://halcyon.tel/slapster/support/">
+<meta name="theme-color" content="#ffb74d">
+</head>
+<body class="page">
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/logo.svg" alt="" width="40" height="40">Slapster</a>
+    <nav class="site-nav" aria-label="Main">
+        <a href="../">Home</a>
+        <a href="../support/" aria-current="page">Help</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../terms/">Terms</a>
+    </nav>
+  </div>
+</header>
+<div class="bands"></div>
+
+<main class="wrap narrow">
+<h1>Help</h1>
+  <p class="meta">You need an Android phone, tablet or music player with Android 8 or newer.</p>
+  <ul class="toc">
+    <li><a href="#install">Install</a></li>
+    <li><a href="#connect">Connect to your server</a></li>
+    <li><a href="#download">Download music</a></li>
+    <li><a href="#play">Play it</a></li>
+    <li><a href="#files">Files</a></li>
+    <li><a href="#covers">Covers</a></li>
+    <li><a href="#problems">Problems</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+
+  <h2 id="install">Install</h2>
+  <p>Slapster is coming soon to Google Play. Until then, get it from GitHub. Android asks for permission the first
+    time, because the app doesn’t come from a store.</p>
+  <ol>
+    <li>On your device, open the <a href="https://github.com/slackin/Slapster/releases/latest">newest release</a>. Under
+      <b>Assets</b>, tap the file that ends in <b>.apk</b>.</li>
+    <li>If your browser says the file might be harmful, choose to download it anyway.</li>
+    <li>Open the file. When Android says it can’t install apps from this source, tap <b>Settings</b>, turn on
+      <b>Allow from this source</b>, and go back.</li>
+    <li>Tap <b>Install</b>, then <b>Open</b>.</li>
+  </ol>
+  <p class="small">On Samsung phones, <b>Auto Blocker</b> stops this. It’s in <b>Settings → Security and privacy</b>, and you can
+    turn it back on afterwards. To update Slapster later, do the same again. Your settings and music stay.</p>
+
+  <h2 id="connect">Connect to your server</h2>
+  <ol>
+    <li>Connect your device to the same Wi-Fi network as your server.</li>
+    <li>Open the <b>Servers</b> tab. Slapster lists the servers it finds. The label says which kind each one is.</li>
+    <li>Tap yours and log in with the username and password you use for that server, or choose <b>Connect as guest</b>.
+      DLNA and NFS servers have no login.</li>
+    <li>Open the folder with your music, and tap the star at the top. From then on, the Servers tab opens right there.</li>
+  </ol>
+
+  <h3>No server yet?</h3>
+  <p>Any computer that shares a folder will do. On Windows, right-click your music folder and choose <b>Properties → Sharing →
+    Share</b>. On a Mac, turn on <b>File Sharing</b> in the system settings, and allow Windows (SMB) sharing for your account
+    under its options.</p>
+
+  <h2 id="download">Download music</h2>
+  <ul>
+    <li>Tap the arrow next to a song, album or artist. The first time, you choose where music goes, such as <b>Music</b> on
+      your SD card. Android doesn’t allow a whole card, or the Download folder.</li>
+    <li>For everything in the folder you’re in, open the <b>⋮</b> menu and choose <b>Download this folder</b>.</li>
+    <li>Downloads keep going with the screen off. A check mark shows what’s already on your device.</li>
+    <li><b>Get what’s new</b> finds what was added to a folder since last time. The first time, it only takes note of what’s there.</li>
+    <li>Tap a song on the server to play it without downloading.</li>
+  </ul>
+
+  <h2 id="play">Play it</h2>
+  <p>The <b>Music</b> and <b>Videos</b> tabs show everything on your device, wherever it came from. Tap the bar at the bottom for the
+    big player. Its <b>⋮</b> menu has the equalizer and the sleep timer. The <b>⋮</b> next to an album or song adds it to the queue
+    or to a playlist.</p>
+
+  <h2 id="files">Files</h2>
+  <p>The <b>Files</b> tab can move, copy, rename and delete what’s in your save folder. Tap <b>Add a folder</b> to manage others.
+    To move something, choose <b>Move</b> from its <b>⋮</b> menu, open the folder it should go to, and tap <b>Move here</b>.
+    Hold a row to select several.</p>
+  <p>Nothing is replaced: if a name is taken, Slapster asks what to do. Deleting can’t be undone.</p>
+
+  <h2 id="covers">Covers</h2>
+  <p>Slapster shows the cover inside a music file, or a picture such as <code>cover.jpg</code> next to it. For albums that have neither,
+    choose <b>Album covers</b> from the <b>⋮</b> menu in the Music tab, then <b>Find missing covers</b>. This needs the internet, and
+    <a href="../privacy/#covers">sends the names of those albums</a> to a free music database. If a cover is wrong, turn it off in the same place.</p>
+
+  <h2 id="problems">Problems</h2>
+  <h3 id="not-found">Slapster doesn’t find my server</h3>
+  <ul>
+    <li>Check that both are on the same network. Guest Wi-Fi networks usually can’t reach your other devices.</li>
+    <li>Turn off a VPN on your device, then tap <b>Scan again</b>.</li>
+    <li>A Windows computer must be awake, with its network set to <b>Private</b> and file sharing turned on.</li>
+  </ul>
+
+  <h3>The server doesn’t accept my login</h3>
+  <p>Use the account of the server itself. For Windows, that’s the name and password of a user on that computer, not a PIN.</p>
+
+  <h3 id="nfs">The NFS server refuses the connection</h3>
+  <p>Slapster needs NFS version 3. Linux servers also refuse apps unless the folder has the <code>insecure</code> option, because
+    Android apps can’t use the ports that NFS expects. In <code>/etc/exports</code>:</p>
+<pre><code>/srv/music 192.168.1.0/24(ro,insecure)</code></pre>
+  <p>Then run <code>sudo exportfs -ra</code>.</p>
+
+  <h3 id="names">A folder is called something like “A6CZ2G~9”</h3>
+  <p>Its real name has a character that Windows sharing doesn’t allow, such as <code>?</code> or <code>:</code>. With Samba, add this to the
+    share in <code>smb.conf</code>, and Slapster shows the real name:</p>
+<pre><code>vfs objects = catia
+catia:mappings = 0x22:0xf022,0x2a:0xf02a,0x3a:0xf03a,0x3c:0xf03c,0x3e:0xf03e,0x3f:0xf03f,0x5c:0xf05c,0x7c:0xf07c</code></pre>
+
+  <h3>A song or film doesn’t play</h3>
+  <p>First get the newest version, as each one plays a bit more. If it still doesn’t work, please
+    <a href="https://github.com/slackin/Slapster/issues">tell us</a> what kind of file it is, and what the message says.</p>
+
+  <h2 id="contact">Contact</h2>
+  <p>For problems and ideas, <a href="https://github.com/slackin/Slapster/issues">open an issue on GitHub</a>. Everyone can read those,
+    so leave out passwords and other private things. Or email <a href="mailto:appdev@colonialpool.co">appdev@colonialpool.co</a>.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Slapster by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="../support/">Help</a>
+    <a href="../privacy/">Privacy policy</a>
+    <a href="../terms/">Terms of use</a>
+    <a href="https://github.com/slackin/Slapster">Source code</a>
+    <a href="mailto:appdev@colonialpool.co">appdev@colonialpool.co</a>
+  </div>
+</footer>
+</body>
+</html>

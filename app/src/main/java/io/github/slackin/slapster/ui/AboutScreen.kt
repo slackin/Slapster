@@ -26,7 +26,7 @@ import io.github.slackin.slapster.SlapsterApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val PRIVACY = "$SOURCE_CODE/blob/main/PRIVACY.md"
+private const val WEBSITE = "https://halcyon.tel/slapster/"
 private const val LICENSES = "licenses"
 
 @Composable
@@ -46,8 +46,13 @@ fun AboutPage(onOpen: (MusicPage) -> Unit, onBack: () -> Unit) {
                 Text(stringResource(R.string.free_software), Modifier.padding(top = 12.dp))
             }
         }
+        item { Row(stringResource(R.string.website), stringResource(R.string.website_summary)) { links.openUri(WEBSITE) } }
+        item {
+            Row(stringResource(R.string.privacy), stringResource(R.string.privacy_summary)) {
+                links.openUri(WEBSITE + "privacy/")
+            }
+        }
         item { Row(stringResource(R.string.source_code), SOURCE_CODE) { links.openUri(SOURCE_CODE) } }
-        item { Row(stringResource(R.string.privacy), stringResource(R.string.privacy_summary)) { links.openUri(PRIVACY) } }
         item {
             HorizontalDivider()
             Text(

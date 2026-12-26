@@ -92,6 +92,17 @@ Keep this section current.
   several addresses can send another one.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
 
+## Website
+
+- `site/` is https://halcyon.tel/slapster/: home, help, privacy policy and terms.
+  Publish it with `scripts/deploy-site.sh`, which reads the server from
+  `local.properties`.
+- The app's About page and Google Play link to it. The privacy policy only exists
+  there, so change it together with what the app does.
+- The server only allows styles, scripts, fonts and media from itself, and no style
+  attributes. Files are cached for a week, so give changed ones a new name.
+- Only made-up bands on the site, as in the store pictures.
+
 ## Releases
 
 - License: GPL 3 only. Libraries have to be compatible with it, and belong in
