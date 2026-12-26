@@ -76,6 +76,8 @@ Keep this section current.
   (`CoverStore`), so music files keep their size and their "on this device" marks.
 - MusicBrainz allows one search per second, asks apps to identify themselves with a
   way to reach their makers, and is often too busy, so failed searches are repeated.
+- `MediaExtractors` lets FLAC files have empty bytes between the tags and the music,
+  which some tag editors leave behind. Media3 refuses those, other players don't.
 - Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made
   builds follow other Media3 versions, so
   `scripts/build-ffmpeg-decoder.sh` makes our own, under the LGPL, `app/libs/*.aar`. Rebuild

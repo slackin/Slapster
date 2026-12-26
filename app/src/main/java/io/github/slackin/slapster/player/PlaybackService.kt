@@ -64,7 +64,7 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         val files = MediaDataSource.Factory(this, app.serverConnections)
-        player = ExoPlayer.Builder(this, renderers, DefaultMediaSourceFactory(files))
+        player = ExoPlayer.Builder(this, renderers, DefaultMediaSourceFactory(files, MediaExtractors()))
             .setAudioAttributes(music, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)

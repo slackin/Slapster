@@ -1,0 +1,1 @@
+• FLAC files with a small tagging mistake now play, instead of showing an error
