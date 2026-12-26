@@ -18,6 +18,7 @@ class DownloadStoreTest {
         Server(Protocol.DLNA, "10.0.0.2", null, "http://10.0.0.2:8200/x.xml"),
         SourceEntry("Share/$name", name, isFolder = true),
         listOf("Ärtist", name),
+        skipsCopies = name == "Running",
         files,
     )
 

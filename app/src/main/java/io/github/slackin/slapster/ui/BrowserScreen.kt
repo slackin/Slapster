@@ -43,6 +43,7 @@ import io.github.slackin.slapster.transfer.OnDevice
 import io.github.slackin.slapster.transfer.safeFileName
 
 internal val onDeviceColor = Color(0xFF81C784)
+private val partlyOnDeviceColor = Color(0xFFFFB74D)
 
 class BrowserActions(
     val onBack: () -> Unit,
@@ -155,9 +156,10 @@ private fun Entry(entry: SourceEntry, copy: DeviceCopy?, status: DownloadStatus?
     }
     val size = entry.sizeBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
     val details = listOfNotNull(size, copy?.let { describe(entry, it) }).joinToString(" · ")
+    val detailsColor = if (copy?.amount == OnDevice.SOME) partlyOnDeviceColor else Color.Unspecified
     ListItem(
         headlineContent = { Text(entry.name) },
-        supportingContent = if (details.isEmpty()) null else ({ Text(details) }),
+        supportingContent = if (details.isEmpty()) null else ({ Text(details, color = detailsColor) }),
         leadingContent = { Icon(painterResource(icon), null) },
         trailingContent = { DownloadState(entry, copy?.amount, status, actions) },
         modifier = when {
@@ -206,6 +208,14 @@ private fun DownloadState(
                 painterResource(R.drawable.ic_check),
                 stringResource(R.string.on_device, entry.name),
                 tint = onDeviceColor,
+            )
+        }
+        // Round like the check mark, with the arrow of the button below, to stand out from both.
+        amount == OnDevice.SOME -> IconButton({ actions.onDownload(entry) }) {
+            Icon(
+                painterResource(R.drawable.ic_download_rest),
+                stringResource(R.string.download_rest, entry.name),
+                tint = partlyOnDeviceColor,
             )
         }
         else -> IconButton({ actions.onDownload(entry) }) {

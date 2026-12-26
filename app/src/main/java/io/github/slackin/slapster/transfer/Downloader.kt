@@ -5,6 +5,8 @@ import io.github.slackin.slapster.source.MusicSource
 import io.github.slackin.slapster.source.SourceEntry
 import io.github.slackin.slapster.source.SourceException
 import io.github.slackin.slapster.source.SourceException.Reason
+import io.github.slackin.slapster.source.isMusic
+import io.github.slackin.slapster.source.isVideo
 import java.io.OutputStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -49,7 +51,12 @@ class Downloader(
     private val retryDelays: List<Duration> = defaultRetryDelays,
     private val onProgress: (DownloadProgress) -> Unit,
 ) {
-    private class PlannedFile(val entry: SourceEntry, val folder: List<String>, val name: String)
+    private class PlannedFile(val entry: SourceEntry, val folder: List<String>, val name: String) {
+        val path = pathOf(folder, name)
+
+        /** The folders that it is in, starting with [root]. */
+        fun foldersFrom(root: List<String>) = (root.size..folder.size).map(folder::take)
+    }
 
     private val files = mutableListOf<PlannedFile>()
     private val plannedPaths = mutableSetOf<String>()
@@ -61,10 +68,15 @@ class Downloader(
         private set
     private var lastReport = System.nanoTime() - PROGRESS_INTERVAL_NS
 
-    /** [destination] is the folder path under [target] for the file, or for a folder's contents. */
-    suspend fun download(entry: SourceEntry, destination: List<String>): DownloadSummary {
+    /**
+     * [destination] is the folder path under [target] for the file, or for a folder's
+     * contents. With an [index] of the device, what a folder has that is already
+     * somewhere else on the device is left out.
+     */
+    suspend fun download(entry: SourceEntry, destination: List<String>, index: DeviceIndex? = null): DownloadSummary {
         if (entry.isFolder) {
             planFolder(retrying { source.list(entry.id) }, destination, depth = 1)
+            if (index != null) leaveOutCopies(index, destination)
         } else {
             planFile(entry, destination)
         }
@@ -87,11 +99,34 @@ class Downloader(
     /** Different names on the server can become the same one here, so only the first is kept. */
     private fun planFile(entry: SourceEntry, folder: List<String>) {
         val name = safeFileName(entry.name)
-        if (plannedPaths.add((folder + name).joinToString("/").lowercase())) {
+        if (plannedPaths.add(pathOf(folder, name))) {
             files += PlannedFile(entry, folder, name)
         } else {
             count { it.copy(keptExisting = it.keptExisting + 1) }
         }
+    }
+
+    /**
+     * Leaves out music and videos that are somewhere else, for example because the user
+     * moved an album. If that's all of an album, its cover and the like are left out too.
+     */
+    private fun leaveOutCopies(index: DeviceIndex, root: List<String>) {
+        val media = files.filter { it.entry.isMusic || it.entry.isVideo }
+        val candidates = media.flatMap { file ->
+            val (inTarget, others) = index.find(file.entry).partition { it.location == null }
+            val paths = inTarget.associateBy { pathOf(it.path, file.name) }
+            // What is where one of these files belongs is that file, and no copy of another.
+            if (file.path in paths) emptyList() else (others + (paths - plannedPaths).values).map { it to file }
+        }
+        // Albums can share a song. A copy only counts for the album that most of its folder is from.
+        val matches = candidates.groupingBy { (place, file) -> place to file.folder }.eachCount()
+        val copies = candidates.groupBy { (place, file) -> place to file.name.lowercase() }.values
+            .map { claims -> claims.maxBy { (place, file) -> matches.getValue(place to file.folder) }.second }
+            .toSet()
+        val foldersInUse = (media - copies).flatMap { it.foldersFrom(root) }.toSet()
+        val foldersElsewhere = copies.flatMap { it.foldersFrom(root) }.toSet() - foldersInUse
+        files.removeAll { file -> file in copies || file.foldersFrom(root).any { it in foldersElsewhere } }
+        count { it.copy(alreadyThere = it.alreadyThere + copies.size) }
     }
 
     private suspend fun planFolder(entries: List<SourceEntry>, folder: List<String>, depth: Int) {
@@ -200,3 +235,6 @@ class Downloader(
         onProgress(progress)
     }
 }
+
+/** For comparing, as names ignore case on SD cards. */
+private fun pathOf(folder: List<String>, name: String) = (folder + name).joinToString("/").lowercase()

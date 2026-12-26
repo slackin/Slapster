@@ -52,6 +52,13 @@ fun DownloadDialog(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.save_to), style = MaterialTheme.typography.labelLarge)
                 Text((downloadFolderPath(downloadFolder) + choice.folder).joinToString(" / "))
+                if (choice.skipsCopies) {
+                    Text(
+                        stringResource(R.string.skips_copies),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(onChooseFolder) { Text(stringResource(R.string.choose_other_folder)) }
             }
         },

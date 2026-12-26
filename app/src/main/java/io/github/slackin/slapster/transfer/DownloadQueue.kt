@@ -31,6 +31,8 @@ data class DownloadRequest(
     val entry: SourceEntry,
     /** Folder path inside the download folder. See [Downloader.download]. */
     val destination: List<String>,
+    /** Whether to leave out what is already somewhere else on the device. */
+    val skipsCopies: Boolean = false,
     /** If set, only these files are downloaded, and [entry] only says what they are. */
     val files: List<FileToDownload>? = null,
 )
@@ -155,13 +157,14 @@ class DownloadQueue(
         val request = item.request
         val login = logins.find(request.server) ?: return DownloadStatus.Failed(R.string.error_login_needed)
         return try {
+            val index = if (request.skipsCopies) DeviceLibrary.open(context.contentResolver, settings)?.index() else null
             request.server.open(login, beforeConnect = { network.use() }).use { source ->
                 val downloader = Downloader(source, PickedFolder.open(context.contentResolver, folder)) {
                     showProgress(item.id, it)
                 }
                 DownloadStatus.Done(
                     if (request.files == null) {
-                        downloader.download(request.entry, request.destination)
+                        downloader.download(request.entry, request.destination, index)
                     } else {
                         downloader.download(request.files)
                     },

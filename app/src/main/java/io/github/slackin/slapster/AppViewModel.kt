@@ -105,6 +105,8 @@ data class DownloadChoice(
     val entry: SourceEntry,
     /** Path in the download folder. A folder's contents go straight into it. */
     val folder: List<String>,
+    /** See [DownloadRequest.skipsCopies]. */
+    val skipsCopies: Boolean,
     /** Set while choosing another folder. */
     val chooser: FolderChooser? = null,
 )
@@ -342,14 +344,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Null if the user hasn't picked any folder yet. */
-    private fun openLibrary(): DeviceLibrary? {
-        library?.let { return it }
-        val saveFolder = app.settings.downloadFolder
-        val folders = app.settings.locations.associateWith { PickedFolder.open(app.contentResolver, it) }
-        if (folders.isEmpty()) return null
-        return DeviceLibrary(folders[saveFolder], (folders - saveFolder).mapKeys { (uri, _) -> uri.toString() })
-            .also { library = it }
-    }
+    private fun openLibrary(): DeviceLibrary? =
+        library ?: DeviceLibrary.open(app.contentResolver, app.settings)?.also { library = it }
 
     private suspend fun mark(marks: Map<String, DeviceCopy>) {
         currentCoroutineContext().ensureActive()
@@ -441,7 +437,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         downloadQueue.add(
-            DownloadRequest(new.server, SourceEntry(new.folder.id, title, isFolder = true), emptyList(), new.files),
+            DownloadRequest(new.server, SourceEntry(new.folder.id, title, isFolder = true), emptyList(), files = new.files),
         )
         skipNew()
     }
@@ -525,6 +521,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             // What's missing from an album belongs with the rest of it, if downloads can go there.
             folder = copy?.folder?.takeIf { entry.isFolder && copy.amount == OnDevice.SOME && it.location == null }?.path
                 ?: downloadPath(entry, parents, defaultFoldersOn(connection.server)),
+            // When it's known that there are none, looking for them again would only take time.
+            skipsCopies = entry.isFolder && copy?.amount != OnDevice.NONE,
         )
         if (app.settings.downloadFolder == null) {
             pendingDownload = choice
@@ -538,7 +536,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val choice = _state.value.downloadChoice ?: return
         showChoice(null)
         val connection = connection ?: return
-        downloadQueue.add(DownloadRequest(connection.server, choice.entry, choice.folder))
+        downloadQueue.add(DownloadRequest(connection.server, choice.entry, choice.folder, choice.skipsCopies))
     }
 
     fun cancelChoice() = showChoice(null)

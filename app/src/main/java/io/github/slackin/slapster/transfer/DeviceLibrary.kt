@@ -1,5 +1,7 @@
 package io.github.slackin.slapster.transfer
 
+import android.content.ContentResolver
+import io.github.slackin.slapster.Settings
 import io.github.slackin.slapster.forEachAtOnce
 import io.github.slackin.slapster.source.SourceEntry
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,6 +52,16 @@ class DeviceLibrary(
     /** Reads all folders completely the first time. */
     suspend fun index(): DeviceIndex =
         mutex.withLock { index ?: DeviceIndex.read(saveFolder, others).also { index = it } }
+
+    companion object {
+        /** Null if the user hasn't picked any folder yet. */
+        fun open(resolver: ContentResolver, settings: Settings): DeviceLibrary? {
+            val saveFolder = settings.downloadFolder
+            val folders = settings.locations.associateWith { PickedFolder.open(resolver, it) }
+            if (folders.isEmpty()) return null
+            return DeviceLibrary(folders[saveFolder], (folders - saveFolder).mapKeys { (uri, _) -> uri.toString() })
+        }
+    }
 }
 
 /** Finds files anywhere in the user's folders by name and size. */

@@ -1,0 +1,5 @@
+• New orange button for folders that you have only part of. It gets the rest, and skips songs you moved to other folders
+• Asks for your folders when first opened, so check marks are right from the start
+• Delete any playlist on the device
+• Refresh button for servers and their folders
+• Shake the device to send us feedback. Nothing is sent until you tap Send, and you can turn it off in About Slapster

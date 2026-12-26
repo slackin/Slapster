@@ -246,6 +246,7 @@
     <string name="no_shares">This server has no shared folders you can see.</string>
     <string name="empty_folder">This folder is empty.</string>
     <string name="download_item">Download %1$s</string>
+    <string name="download_rest">%1$s is partly on this device. Download it</string>
     <string name="on_device">%1$s is on this device</string>
     <string name="on_this_device">On this device</string>
     <string name="partly_on_device">Partly on this device</string>
@@ -254,6 +255,7 @@
     <string name="in_several_folders">in several folders</string>
 
     <string name="download">Download</string>
+    <string name="skips_copies">Skips what you already have, also in other folders.</string>
     <string name="choose_other_folder">Choose another folder</string>
     <string name="new_folder">New folder</string>
     <string name="folder_name">Folder name</string>
@@ -288,8 +290,8 @@
         <item quantity="other">%1$d files downloaded</item>
     </plurals>
     <plurals name="files_already_there">
-        <item quantity="one">%1$d was already there</item>
-        <item quantity="other">%1$d were already there</item>
+        <item quantity="one">%1$d was already on this device</item>
+        <item quantity="other">%1$d were already on this device</item>
     </plurals>
     <plurals name="files_kept">
         <item quantity="one">%1$d skipped: a different file has the same name</item>

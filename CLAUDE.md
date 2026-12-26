@@ -63,6 +63,12 @@ Keep this section current.
   it looks anywhere in all folders the user picked, where only music counts (or
   videos, in folders without music), because the owner rearranges albums into
   artist folders.
+- Partly downloaded folders have a button of their own, an orange circle with an arrow,
+  as the note under their name was easy to miss when scrolling.
+- Downloading a folder skips the music and videos that are anywhere in the user's
+  folders (`Downloader.leaveOutCopies`), as the owner moves albums. An album that was
+  moved completely is left out with its cover. When in doubt it downloads: a copy
+  counts for one album only, so that albums that share a song don't get holes.
 - The app starts with choosing the save folder, and others that have music, because
   marks were silently missing until the first download. It can be skipped, as the
   picker doesn't work everywhere. Then the Servers tab keeps suggesting it. Whoever

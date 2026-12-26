@@ -47,6 +47,7 @@ private fun DownloadItem.toJson(): JSONObject = JSONObject()
     .put("server", request.server.toJson())
     .put("entry", request.entry.toJson())
     .put("destination", request.destination.toJson())
+    .put("skipsCopies", request.skipsCopies)
     .put("active", status.isActive)
     .putOpt(
         "files",
@@ -61,6 +62,7 @@ private fun JSONObject.toItem() = DownloadItem(
         getJSONObject("server").toServer(),
         getJSONObject("entry").toSourceEntry(),
         getJSONArray("destination").toStrings(),
+        optBoolean("skipsCopies"),
         if (has("files")) {
             getJSONArray("files").toObjects().map {
                 FileToDownload(it.toSourceEntry(), it.getJSONArray("destination").toStrings())
