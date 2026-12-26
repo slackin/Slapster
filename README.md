@@ -3,7 +3,9 @@
 An Android app for music players: download music from your local network
 servers straight to the player, and play it.
 
-**Website, help and downloads: https://halcyon.tel/slapster/**
+**[Get it on Google Play](https://play.google.com/store/apps/details?id=tel.halcyon.slapster)**, or from the
+[releases](https://github.com/slackin/Slapster/releases/latest) on devices without it.
+The website has more, including help: https://halcyon.tel/slapster/
 
 ## What it does
 

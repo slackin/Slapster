@@ -8,17 +8,11 @@ in December 2026. The texts and pictures are in `fastlane/metadata/android/en-US
 - Name: `title.txt`. Language: English (United States). App, not game. Free.
 - The package name is `tel.halcyon.slapster`. It can never change after this.
 
-## 2. Signing: do this before the first release
+## 2. Signing
 
-The versions on GitHub and Google Play should have the same signature, so that
-people can switch between them. By default Google makes a new key, so:
-
-1. Start a release under **Testing > Internal testing**, and choose **Change key**
-   on the Play app signing page.
-2. Choose to provide a copy of your own key, and follow the steps with
-   `slapster-release.jks` from the signing folder. The alias is `slapster`.
-3. Check that the SHA-256 fingerprint of the app signing key is
-   `D9:8F:26:CC:19:59:29:A1:0B:33:64:CF:2E:AC:B8:5E:CD:78:E4:B3:5A:AB:41:E8:1E:1D:C5:FA:E5:A8:7C:D7`.
+The app was published with a key that Google made, which can't be changed after the
+first release. Our own key only signs the GitHub version and what we upload. So people
+can't switch between the two without uninstalling, which the website's help explains.
 
 ## 3. App content
 
@@ -71,7 +65,7 @@ reviewer disagrees, add "User IDs" as collected, required, for app functionality
 > photo picker can only hand over single files that the user picks each time, so a
 > video library can't be built with it. Slapster doesn't access photos.
 
-**Foreground service: data sync**, use case "Network upload or download":
+**Foreground service: data sync**, "Other" under both network and local processing:
 
 > Downloads music and videos that the user picked from a server on their local
 > network. The user starts each download by tapping the download button. Albums can
@@ -81,14 +75,14 @@ reviewer disagrees, add "User IDs" as collected, required, for app functionality
 > internal storage and an SD card, which the user starts in the Files tab, and finding
 > missing album covers use it in the same way.
 
-**Foreground service: media playback**, use case "Audio or video playback":
+**Foreground service: media playback**, "Media playback":
 
 > Plays music that the user started, with the screen off or while using other apps.
 > Interrupting it stops the music. It has a media notification with controls.
 
 Both need a link to a video:
 
-- Data sync: `https://halcyon.tel/slapster/assets/demo-download-1.mp4`
+- Data sync: `https://halcyon.tel/slapster/assets/demo-data-sync-1.mp4`
 - Media playback: `https://halcyon.tel/slapster/assets/demo-playback-1.mp4`
 
 ## 6. Store listing

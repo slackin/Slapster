@@ -111,8 +111,12 @@ Keep this section current.
 - License: GPL 3 only. Libraries have to be compatible with it, and belong in
   `app/src/main/assets/licenses` when they are added.
 - `docs/play-store.md` has the steps for releases and for Google Play.
+- On Google Play since December 26, 2026:
+  https://play.google.com/store/apps/details?id=tel.halcyon.slapster
 - The release key is in a folder outside the project that only the owner has. It
-  signs both the GitHub and Google Play versions, and can't be replaced.
+  signs the GitHub version, and uploads to Google Play. Google signs what people
+  install from there with its own key, so the two versions can't update each other.
+- The videos in `site/assets/demo-*.mp4` are linked in the Play Console. Keep them.
 - Never use real album covers or artists in store pictures.
 
 ## Main target: STAR 1
