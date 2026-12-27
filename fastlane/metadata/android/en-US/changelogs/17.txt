@@ -1,0 +1,3 @@
+• Browse your music from your car over Bluetooth, if your car supports it: playlists, artists, albums, songs and folders
+• Choosing a song in the car plays the rest of its list too, and lists have a Shuffle entry
+• To see Slapster in the car, open it once after updating, then turn Bluetooth off and on

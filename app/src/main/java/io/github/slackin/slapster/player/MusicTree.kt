@@ -1,0 +1,228 @@
+package io.github.slackin.slapster.player
+
+import androidx.annotation.StringRes
+import io.github.slackin.slapster.R
+import java.net.URLDecoder
+import java.net.URLEncoder
+
+/**
+ * Longer lists are split up. Media3 cuts off what doesn't fit in 256 KB, which is
+ * about 500 songs, and nobody wants to turn a knob that long either.
+ */
+private const val MAX_ENTRIES = 150
+
+/** An entry in a [MusicTree]: a folder, or something to play. */
+data class TreeEntry(
+    val id: String,
+    val title: String,
+    /** Null for folders, and for the entry that shuffles a list. */
+    val song: Song? = null,
+    val isFolder: Boolean = false,
+)
+
+/** What to play after something in a [MusicTree] was chosen. */
+data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Boolean)
+
+/**
+ * The music on the device as folders, for cars and other devices that browse it
+ * over Bluetooth. Those only show titles, and can't play a folder itself.
+ *
+ * Every ID says which list it is about, so that choosing a song also plays the
+ * rest of its album, playlist or folder.
+ */
+class MusicTree(
+    private val music: MusicLibrary,
+    /** Called once, when they are first needed, because it can take a while. */
+    loadPlaylists: () -> List<Playlist>,
+    private val text: (id: Int) -> String,
+) {
+    private class Node(val title: String, val folders: List<TreeEntry>, val songs: List<Song>, val toShuffle: List<Song> = songs)
+
+    private val artists = music.artists.associateBy { keyOf(it.artist) }
+    private val albums = music.albums.associateBy { it.id }
+    private val folders = MusicFolder.of(music.folders)
+    val playlists: List<Playlist> by lazy(loadPlaylists)
+
+    /** What's in a folder, or null if there is no such folder any more. */
+    fun children(id: String): List<TreeEntry>? {
+        if (id == ROOT) return top(text)
+        val parts = partsOf(id) ?: return null
+        val node = node(parts) ?: return null
+        val list = parts.take(2)
+        val entries = node.folders + node.songs.mapIndexed { index, song ->
+            TreeEntry(idOf(PLAY, *list.toTypedArray(), song.id.toString(), index.toString()), song.title, song)
+        }
+        val range = parts.getOrNull(2)
+        if (range != null) {
+            val start = range.toIntOrNull()?.takeIf { it in entries.indices } ?: return null
+            return entries.drop(start).take(MAX_ENTRIES)
+        }
+
+        val shuffle = TreeEntry(idOf(SHUFFLE, *list.toTypedArray()), text(R.string.shuffle)).takeIf { node.toShuffle.size > 1 }
+        val shown = if (entries.size <= MAX_ENTRIES) {
+            entries
+        } else {
+            entries.chunked(MAX_ENTRIES).mapIndexed { index, part ->
+                val title = "${short(part.first().title)} – ${short(part.last().title)}"
+                TreeEntry(idOf(*list.toTypedArray(), (index * MAX_ENTRIES).toString()), title, isFolder = true)
+            }
+        }
+        return listOfNotNull(shuffle) + shown
+    }
+
+    /** The folder itself, or null if there is no such folder any more. */
+    fun folder(id: String): TreeEntry? {
+        if (id == ROOT) return TreeEntry(ROOT, text(R.string.app_name), isFolder = true)
+        return partsOf(id)?.let(::node)?.let { TreeEntry(id, it.title, isFolder = true) }
+    }
+
+    /** What to play for an entry that isn't a folder. */
+    fun select(id: String): Selection? {
+        val parts = partsOf(id) ?: return null
+        val node = node(parts.drop(1).take(2)) ?: return null
+        if (parts.first() == SHUFFLE) {
+            return node.toShuffle.takeIf { it.isNotEmpty() }?.let { Selection(it, it.indices.random(), isShuffled = true) }
+        }
+        if (parts.first() != PLAY || parts.size != 5) return null
+        val songId = parts[3].toLongOrNull()
+        val index = parts[4].toIntOrNull()
+        // The list may have changed since the car read it. A playlist can have a song twice.
+        val startAt = index?.takeIf { node.songs.getOrNull(it)?.id == songId } ?: node.songs.indexOfFirst { it.id == songId }
+        return if (startAt >= 0) Selection(node.songs, startAt, isShuffled = false) else null
+    }
+
+    private fun node(parts: List<String>): Node? {
+        val key = parts.getOrNull(1).orEmpty()
+        return when (parts.firstOrNull()) {
+            PLAYLISTS -> Node(
+                text(R.string.playlists),
+                playlists.map { TreeEntry(idOf(PLAYLIST, it.id), it.name, isFolder = true) },
+                emptyList(),
+            )
+            ARTISTS -> Node(
+                text(R.string.artists),
+                artists.map { (key, artist) -> TreeEntry(idOf(ARTIST, key), nameOf(artist.artist), isFolder = true) },
+                emptyList(),
+            )
+            ALBUMS -> Node(
+                text(R.string.albums),
+                music.albums.map { TreeEntry(idOf(ALBUM, it.id), "${nameOf(it)} – ${nameOf(it.artist)}", isFolder = true) },
+                emptyList(),
+            )
+            SONGS -> Node(text(R.string.songs), emptyList(), music.songs)
+            FOLDERS -> node(folders)
+            PLAYLIST -> playlists.firstOrNull { it.id == key }?.let { Node(it.name, emptyList(), it.songs) }
+            ALBUM -> albums[key]?.let { Node(nameOf(it), emptyList(), it.songs) }
+            ARTIST -> artists[key]?.let { artist ->
+                val single = artist.albums.singleOrNull()
+                val all = TreeEntry(idOf(ARTIST_SONGS, key), text(R.string.all_songs), isFolder = true)
+                val albums = artist.albums.map { TreeEntry(idOf(ALBUM, it.id), nameOf(it), isFolder = true) }
+                // One album doesn't need a folder of its own.
+                Node(nameOf(artist.artist), if (single == null) listOf(all) + albums else emptyList(), single?.songs.orEmpty(), artist.songs)
+            }
+            ARTIST_SONGS -> artists[key]?.let { Node(text(R.string.all_songs), emptyList(), it.songs) }
+            FOLDER -> folders.at(key)?.let(::node)
+            else -> null
+        }
+    }
+
+    private fun node(folder: MusicFolder) = Node(
+        folder.name.ifEmpty { text(R.string.folders) },
+        folder.folders.map { TreeEntry(idOf(FOLDER, it.path), it.name, isFolder = true) },
+        folder.songs,
+        folder.allSongs,
+    )
+
+    private fun nameOf(album: Album) = album.name ?: text(R.string.unknown_album)
+
+    private fun nameOf(artist: AlbumArtist) = when (artist) {
+        is AlbumArtist.Named -> artist.name
+        AlbumArtist.Various -> text(R.string.various_artists)
+        AlbumArtist.Unknown -> text(R.string.unknown_artist)
+    }
+
+    companion object {
+        const val ROOT = "library"
+
+        private const val PLAYLISTS = "playlists"
+        private const val ARTISTS = "artists"
+        private const val ALBUMS = "albums"
+        private const val SONGS = "songs"
+        private const val FOLDERS = "folders"
+        private const val PLAYLIST = "playlist"
+        private const val ARTIST = "artist"
+        private const val ARTIST_SONGS = "artist-songs"
+        private const val ALBUM = "album"
+        private const val FOLDER = "folder"
+        private const val PLAY = "play"
+        private const val SHUFFLE = "shuffle"
+
+        /**
+         * The first level never changes, and is known without reading any music.
+         * Android only offers apps to a car if this has something in it at once.
+         */
+        fun top(text: (id: Int) -> String): List<TreeEntry> {
+            fun entry(kind: String, @StringRes title: Int) = TreeEntry(idOf(kind, ""), text(title), isFolder = true)
+            return listOf(
+                entry(PLAYLISTS, R.string.playlists),
+                entry(ARTISTS, R.string.artists),
+                entry(ALBUMS, R.string.albums),
+                entry(SONGS, R.string.songs),
+                entry(FOLDERS, R.string.folders),
+            )
+        }
+
+        /** Whether an ID is from here, and not of a song by itself. */
+        fun has(id: String) = id == ROOT || id.startsWith("$ROOT/")
+
+        /** Encoded, because Android's Bluetooth can't deal with line breaks in them. */
+        private fun idOf(vararg parts: String) = ROOT + parts.joinToString("") { "/" + URLEncoder.encode(it, "UTF-8") }
+
+        private fun partsOf(id: String): List<String>? = try {
+            id.takeIf { it.startsWith("$ROOT/") }?.removePrefix("$ROOT/")?.split('/')?.map { URLDecoder.decode(it, "UTF-8") }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+        /** Starts with a word that says which kind it is, as an artist can be called "Unknown". */
+        private fun keyOf(artist: AlbumArtist) = when (artist) {
+            is AlbumArtist.Named -> "named ${artist.name.lowercase()}"
+            AlbumArtist.Various -> "various"
+            AlbumArtist.Unknown -> "unknown"
+        }
+
+        private const val SHORT = 14
+
+        private fun short(title: String) = if (title.length <= SHORT) title else title.take(SHORT).trimEnd() + "…"
+    }
+}
+
+/** A folder with music somewhere in it. [path] is like "Music/Green Day", without the storage's name. */
+class MusicFolder private constructor(val path: String, val songs: List<Song>, val folders: List<MusicFolder>) {
+    val name get() = path.substringAfterLast('/')
+    val allSongs: List<Song> get() = songs + folders.flatMap { it.allSongs }
+
+    fun at(path: String): MusicFolder? = when {
+        path == this.path -> this
+        this.path.isNotEmpty() && !path.startsWith(this.path + "/") -> null
+        else -> folders.firstNotNullOfOrNull { it.at(path) }
+    }
+
+    companion object {
+        /** Starts at the first folder that has more than one thing in it, which is usually "Music". */
+        fun of(folders: List<SongFolder>): MusicFolder {
+            var top = build("", folders)
+            while (top.songs.isEmpty() && top.folders.size == 1) top = top.folders.single()
+            return top
+        }
+
+        private fun build(path: String, inside: List<SongFolder>): MusicFolder {
+            val (here, below) = inside.partition { it.path == path }
+            val prefix = if (path.isEmpty()) "" else "$path/"
+            val folders = below.groupBy { prefix + it.path.removePrefix(prefix).substringBefore('/') }
+                .map { (path, inside) -> build(path, inside) }
+                .sortedBy { it.name.lowercase() }
+            return MusicFolder(path, here.flatMap { it.songs }, folders)
+        }
+    }
+}

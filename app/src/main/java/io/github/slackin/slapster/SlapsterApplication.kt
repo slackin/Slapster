@@ -11,6 +11,7 @@ import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.player.MediaIndex
 import io.github.slackin.slapster.player.MusicLibrary
 import io.github.slackin.slapster.player.PlaybackMemory
+import io.github.slackin.slapster.player.CarLibrary
 import io.github.slackin.slapster.player.Playlists
 import io.github.slackin.slapster.player.SleepTimer
 import io.github.slackin.slapster.player.SoundEffects
@@ -35,6 +36,7 @@ class SlapsterApplication : Application() {
     val network by lazy { LocalNetwork(this) }
     val mediaIndex by lazy { MediaIndex(this) }
     val playlists by lazy { Playlists(this, settings, mediaIndex) }
+    val carLibrary by lazy { CarLibrary(this) }
     val playbackMemory by lazy { PlaybackMemory(this) }
     val sound by lazy { SoundEffects(this) }
     val sleepTimer by lazy { SleepTimer() }

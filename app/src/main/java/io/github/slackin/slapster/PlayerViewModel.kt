@@ -317,6 +317,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 playlistLock.withLock { app.playlists.change() }
+                app.carLibrary.playlistsChanged()
                 if (done != null) notify(done)
             } catch (_: StorageException) {
                 notify(failed)

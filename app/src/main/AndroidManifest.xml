@@ -45,14 +45,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Exported so that Android, headsets and cars can control playback. -->
+        <!-- Exported so that Android, headsets and cars can control playback and browse the music. -->
         <service
             android:name=".player.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 

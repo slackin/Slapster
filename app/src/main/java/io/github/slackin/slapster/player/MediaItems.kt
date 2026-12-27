@@ -37,6 +37,16 @@ fun Video.toMediaItem(): MediaItem = MediaItem.Builder()
     )
     .build()
 
+/** For a car or another device. The IDs of songs lead to the list that they were chosen from. */
+fun TreeEntry.toMediaItem(): MediaItem {
+    val tags = song?.toMediaItem()?.mediaMetadata?.buildUpon() ?: MediaMetadata.Builder().setTitle(title)
+        .setMediaType(if (isFolder) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
+    return MediaItem.Builder()
+        .setMediaId(id)
+        .setMediaMetadata(tags.setIsBrowsable(isFolder).setIsPlayable(!isFolder).build())
+        .build()
+}
+
 val MediaItem.songId: Long? get() = mediaId.idAfter(SONG)
 val MediaItem.videoId: Long? get() = mediaId.idAfter(VIDEO)
 

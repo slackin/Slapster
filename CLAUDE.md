@@ -14,7 +14,7 @@ was added since last time, and playing without downloading.
 
 Plays the music and videos on the device: library by artist, album, song, folder
 and playlist, search, queue, shuffle, repeat, equalizer, sleep timer, and
-background and headset control.
+background and headset control. Cars can browse the library over Bluetooth.
 
 Manages the files in the folders the user picks: browse, move, copy, rename,
 delete, and create folders.
@@ -78,6 +78,16 @@ Keep this section current.
   download itself.
 - Playback is Media3 in `PlaybackService`; one player does both music and videos.
   The library comes from Android's media index, which reads tags by itself.
+- Cars browse `MusicTree` over Bluetooth (AVRCP). Android's Bluetooth asks
+  `PlaybackService` for it like any media browser, gives up on a folder after three
+  seconds, starts and stops the service for each one, and only offers apps whose first
+  level has something in it. So that level is fixed, and `CarLibrary` keeps the rest
+  in memory. Android 12 makes its list of apps when Bluetooth is turned on.
+- Lists for cars are split at 150 entries, as Media3 cuts them off at 256 KB. Cars
+  can't play a folder, so there are "Shuffle" entries. Only the system and apps that may
+  read the music get to browse.
+- To test that without a car: Google's Bumble can pair with the emulator (over netsim)
+  and send AVRCP browsing commands.
 - Albums are grouped by `MusicLibrary`, not by Android's album ID, which splits
   compilations by singer.
 - Every picture goes through `ArtLoader`, also for the notification
