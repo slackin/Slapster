@@ -1,0 +1,4 @@
+• Browse your music from your car over Bluetooth, if your car supports it: playlists, artists, albums, songs and folders
+• To see Slapster in the car, open it once after updating, then turn Bluetooth off and on
+• Finding album covers continues where it was interrupted, and never checks an album twice
+• One album that can't be looked up no longer stops the whole search for covers

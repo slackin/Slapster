@@ -218,6 +218,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _library.value.music?.let(app.coverFinder::start)
     }
 
+    fun findCoversAgain() {
+        _library.value.music?.let { music -> app.background.launch { app.coverFinder.startOver(music) } }
+    }
+
     fun cancelCovers() = app.coverFinder.cancel()
 
     fun useCover(key: String, isUsed: Boolean) = app.coverFinder.setUsed(key, isUsed)

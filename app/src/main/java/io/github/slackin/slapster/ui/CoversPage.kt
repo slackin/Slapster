@@ -57,12 +57,23 @@ fun CoversPage(music: MusicLibrary, model: PlayerViewModel) {
         value = withContext(Dispatchers.IO) { app.covers.of(music) }
     }
 
+    // While nothing is running, it's worked out again, because there can be new albums.
+    val remembered by produceState<CoverSearch?>(null, music, search?.status) {
+        value = withContext(Dispatchers.IO) { app.coverFinder.progressIn(music) }
+    }
+    val progress = search?.takeIf { it.status == SearchStatus.RUNNING } ?: remembered
+
     Header(stringResource(R.string.album_covers), onBack = model::closePage)
     LazyColumn {
         item(key = "search") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.covers_text), style = MaterialTheme.typography.bodyMedium)
-                Search(search, onStart = model::findCovers, onCancel = model::cancelCovers)
+                if (search?.status == SearchStatus.RUNNING) {
+                    Running(search ?: CoverSearch(), onCancel = model::cancelCovers)
+                } else {
+                    Result(search)
+                    remembered?.let { Start(it, onStart = model::findCovers, onStartOver = model::findCoversAgain) }
+                }
             }
         }
         if (found.isNotEmpty()) {
@@ -84,9 +95,17 @@ fun CoversPage(music: MusicLibrary, model: PlayerViewModel) {
                 )
             }
         }
-        val notFound = search?.notFound.orEmpty()
+        val notFound = progress?.notFound.orEmpty()
         if (notFound.isNotEmpty()) {
-            item(key = "not found") { Title(stringResource(R.string.covers_not_found)) }
+            item(key = "not found") {
+                Title(stringResource(R.string.covers_not_found))
+                Text(
+                    stringResource(R.string.covers_not_found_text),
+                    Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             items(notFound) { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             item(key = "contribute") {
                 val links = LocalUriHandler.current
@@ -101,30 +120,46 @@ fun CoversPage(music: MusicLibrary, model: PlayerViewModel) {
 }
 
 @Composable
-private fun Search(search: CoverSearch?, onStart: () -> Unit, onCancel: () -> Unit) {
-    if (search?.status == SearchStatus.RUNNING) {
-        val fraction = if (search.albums > 0) search.albumsChecked.toFloat() / search.albums else 0f
-        LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth())
-        Text(
-            stringResource(R.string.albums_checked, search.albumsChecked, search.albums) + " · " + foundCount(search.found),
-        )
-        OutlinedButton(onCancel) { Text(stringResource(R.string.cancel)) }
-        return
+private fun Running(search: CoverSearch, onCancel: () -> Unit) {
+    if (search.albums == 0) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(stringResource(R.string.preparing))
+    } else {
+        LinearProgressIndicator({ search.albumsChecked.toFloat() / search.albums }, Modifier.fillMaxWidth())
+        Text(albumsChecked(search) + " · " + foundCount(search.found))
     }
+    OutlinedButton(onCancel) { Text(stringResource(R.string.cancel)) }
+}
+
+/** How the last search ended, if there was one since the app was started. */
+@Composable
+private fun Result(search: CoverSearch?) {
     when (search?.status) {
         SearchStatus.OFFLINE -> Text(stringResource(R.string.covers_offline), color = MaterialTheme.colorScheme.error)
         SearchStatus.BUSY -> Text(stringResource(R.string.covers_busy), color = MaterialTheme.colorScheme.error)
-        SearchStatus.DONE -> Text(
-            if (search.found == 0 && search.notFound.isEmpty()) {
-                stringResource(R.string.no_covers_missing)
-            } else {
-                stringResource(R.string.covers_done) + " " + foundCount(search.found)
-            },
-        )
+        SearchStatus.DONE -> Text(stringResource(R.string.covers_done) + " " + foundCount(search.found))
         else -> Unit
     }
-    Button(onStart) { Text(stringResource(R.string.find_covers)) }
 }
+
+/** Goes on where the last search stopped, unless everything has been checked. */
+@Composable
+private fun Start(progress: CoverSearch, onStart: () -> Unit, onStartOver: () -> Unit) {
+    when (progress.albumsChecked) {
+        0 -> Button(onStart) { Text(stringResource(R.string.find_covers)) }
+        progress.albums -> {
+            Text(stringResource(if (progress.notFound.isEmpty()) R.string.no_covers_missing else R.string.covers_all_checked))
+            OutlinedButton(onStartOver) { Text(stringResource(R.string.covers_check_again)) }
+        }
+        else -> {
+            Text(albumsChecked(progress))
+            Button(onStart) { Text(stringResource(R.string.covers_continue)) }
+        }
+    }
+}
+
+@Composable
+private fun albumsChecked(search: CoverSearch) = stringResource(R.string.albums_checked, search.albumsChecked, search.albums)
 
 @Composable
 private fun foundCount(count: Int) = pluralStringResource(R.plurals.covers_found, count, count)

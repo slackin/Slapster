@@ -106,11 +106,15 @@
         <item quantity="other">%1$d covers found</item>
     </plurals>
     <string name="covers_done">Finished.</string>
+    <string name="covers_continue">Continue</string>
+    <string name="covers_all_checked">All albums are checked.</string>
+    <string name="covers_check_again">Check all again</string>
     <string name="no_covers_missing">No covers are missing.</string>
-    <string name="covers_offline">Couldn\'t reach the music database. Check that this device is on the internet, then try again. What was found is kept.</string>
-    <string name="covers_busy">The music database is too busy right now. Try again later. What was found is kept.</string>
+    <string name="covers_offline">Couldn\'t reach the music database. Check that this device is on the internet, then continue. What was checked is remembered.</string>
+    <string name="covers_busy">The music database is too busy right now. Continue later. What was checked is remembered.</string>
     <string name="covers_found_online">Found online</string>
     <string name="covers_not_found">Not found</string>
+    <string name="covers_not_found_text">Already checked: there\'s no cover for these online. They\'re skipped until you check all again.</string>
     <string name="add_covers">Add them to MusicBrainz</string>
     <string name="add_covers_text">It\'s kept by volunteers, and anyone can help.</string>
 

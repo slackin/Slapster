@@ -100,6 +100,10 @@ Keep this section current.
   (`CoverStore`), so music files keep their size and their "on this device" marks.
 - MusicBrainz allows one search per second, asks apps to identify themselves with a
   way to reach their makers, and is often too busy, so failed searches are repeated.
+- A search for covers never checks anything twice, also after the app was closed:
+  `CoverStore` remembers what has a picture of its own and what has none online, until
+  the user checks all again. Something that can't be looked up is left for the next time,
+  and only three failures in a row end the search, as one album used to stop it for good.
 - `MediaExtractors` lets FLAC files have empty bytes between the tags and the music,
   which some tag editors leave behind. Media3 refuses those, other players don't.
 - Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made

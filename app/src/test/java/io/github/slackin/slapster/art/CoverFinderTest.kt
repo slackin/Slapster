@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -17,7 +18,7 @@ class CoverFinderTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val covers by lazy { CoverStore(folder.root.resolve("covers")) }
+    private lateinit var covers: CoverStore
     private val internet = FakeInternet()
     private var nextId = 1L
 
@@ -28,8 +29,132 @@ class CoverFinderTest {
     private suspend fun find(music: MusicLibrary, vararg withPicture: Song): CoverSearch {
         var last = CoverSearch()
         val ids = withPicture.map { it.id }
-        findCovers(music, covers, internet.covers, isInFiles = { art -> art.files.any { it in ids } }) { last = it }
+        val isInFiles: suspend (ArtSource) -> Boolean = { art ->
+            opened += art.files
+            art.files.any { it in ids }
+        }
+        findCovers(music, covers, internet.covers, isInFiles) { last = it }
         return last
+    }
+
+    /** The songs that were opened to see if they have a picture. */
+    private val opened = mutableListOf<Long>()
+
+    /** As if the app was closed and opened again. */
+    @Before
+    fun restart() {
+        covers = CoverStore(folder.root.resolve("covers"))
+        internet.requests.clear()
+        opened.clear()
+    }
+
+    /** One album each, that MusicBrainz knows. The names have to be in alphabetical order. */
+    private fun albums(vararg names: String): MusicLibrary {
+        internet.search = { query -> FakeInternet.albums(*names.filter { "\"$it\"" in query }.map { FakeInternet.album(it, it, "X") }.toTypedArray()) }
+        return MusicLibrary(names.map { song("1", "X", "Music/$it", track = 1) })
+    }
+
+    private suspend fun findFailing(music: MusicLibrary) = runCatching { find(music) }.exceptionOrNull() as OnlineException
+
+    @Test
+    fun `nothing is checked twice, also after a restart`() = runTest {
+        val music = albums("Found", "Missing", "Own")
+        internet.pictures = setOf("Found")
+        val own = music.albums[2].songs.single()
+        assertEquals(3, find(music, own).albumsChecked)
+        assertEquals(2, internet.searches.size)
+
+        restart()
+        val again = find(music, own)
+        assertEquals(emptyList<String>(), internet.requests)
+        assertEquals(emptyList<Long>(), opened)
+        assertEquals(3, again.albumsChecked)
+        assertEquals(listOf("Missing · X"), again.notFound)
+        assertEquals(again, covers.progressIn(music).copy(status = SearchStatus.RUNNING))
+
+        // A new album is the only one that is checked.
+        val more = MusicLibrary(music.songs + song("1", "X", "Music/New", track = 1))
+        assertEquals(3, covers.progressIn(more).albumsChecked)
+        find(more, own)
+        assertEquals(1, internet.searches.size)
+        assertEquals(1, opened.size)
+    }
+
+    @Test
+    fun `an interrupted search goes on where it stopped`() = runTest {
+        val music = albums("A", "B", "C", "D", "E", "F")
+        internet.pictures = setOf("A", "D")
+        val search = internet.search
+        internet.search = { if ("\"A\"" in it || "\"B\"" in it) search(it) else throw OnlineException() }
+        findFailing(music)
+        assertEquals("gives up after three in a row", 5, internet.searches.size)
+        assertEquals(2, covers.progressIn(music).albumsChecked)
+
+        restart()
+        internet.search = search
+        val result = find(music)
+        assertEquals(4, internet.searches.size)
+        assertFalse(internet.searches.any { "\"A\"" in it || "\"B\"" in it })
+        assertEquals(1, result.found)
+        assertEquals(6, result.albumsChecked)
+        assertEquals(listOf("B · X", "C · X", "E · X", "F · X"), result.notFound)
+    }
+
+    @Test
+    fun `an album that can't be looked up doesn't hold up the others`() = runTest {
+        val music = albums("A", "B", "C", "D", "E")
+        internet.pictures = setOf("E")
+        val search = internet.search
+        internet.search = { if ("\"A\"" in it || "\"B\"" in it || "\"D\"" in it) throw OnlineException(isBusy = true) else search(it) }
+        assertTrue(findFailing(music).isBusy)
+        assertNotNull(covers.file(music.albums[4].coverKey))
+        assertEquals(2, covers.progressIn(music).albumsChecked)
+
+        restart()
+        findFailing(music)
+        assertEquals("only those are tried again", 3, internet.searches.size)
+    }
+
+    @Test
+    fun `everything can be checked again, except what was found`() = runTest {
+        val music = albums("Found", "Missing")
+        internet.pictures = setOf("Found")
+        find(music)
+        covers.forgetChecks()
+        restart()
+        assertEquals(1, covers.progressIn(music).albumsChecked)
+        internet.pictures = setOf("Found", "Missing")
+        val result = find(music)
+        assertEquals(1, internet.searches.size)
+        assertEquals(emptyList<String>(), result.notFound)
+        assertEquals(1, result.found)
+    }
+
+    @Test
+    fun `loose songs are remembered one by one`() = runTest {
+        val songs = listOf("a", "b", "c", "d", "e").map { song(it, "Singer $it", "Music/Mixed") }
+        val music = MusicLibrary(songs)
+        internet.search = { if ("\"a\"" in it) "{}" else throw OnlineException() }
+        findFailing(music)
+        assertEquals(0, covers.progressIn(music).albumsChecked)
+        assertEquals(listOf("a · Singer a"), covers.progressIn(music).notFound)
+        restart()
+        internet.search = { "{}" }
+        val result = find(music)
+        assertEquals(4, internet.searches.size)
+        assertEquals(1, result.albumsChecked)
+        assertEquals(songs.map { "${it.title} · ${it.artist}" }, result.notFound)
+    }
+
+    @Test
+    fun `half a line in the list of checks does no harm`() = runTest {
+        val music = albums("Missing", "Other")
+        covers.setMissing(music.albums[0].coverKey)
+        folder.root.resolve("covers/checked").appendText("\nmissing 12ab")
+        restart()
+        covers.setMissing(music.albums[1].coverKey)
+        restart()
+        assertEquals(2, covers.progressIn(music).albumsChecked)
     }
 
     @Test
@@ -54,7 +179,7 @@ class CoverFinderTest {
 
         internet.requests.clear()
         assertEquals(0, find(music, songs[1]).found)
-        assertFalse(internet.searches.any { "Nevermind" in it })
+        assertEquals(emptyList<String>(), internet.requests)
     }
 
     @Test

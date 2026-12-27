@@ -28,7 +28,7 @@ private const val SEARCH_INTERVAL_MS = 1_100L
 
 /** When too busy it answers with an error, about half of the time, and says how long to wait. */
 private const val RETRY_MS = 2_000L
-private const val MAX_TRIES = 45
+private const val MAX_TRIES = 15
 
 /** Longer than this isn't worth waiting for. */
 private const val MAX_RETRY_MS = 60_000L
@@ -104,6 +104,8 @@ class OnlineCovers(private val get: suspend (url: String) -> HttpAnswer) {
         if (hasSearched) delay(SEARCH_INTERVAL_MS)
         hasSearched = true
         val answer = getPatiently("$SEARCH/$kind?fmt=json&limit=$limit&query=" + URLEncoder.encode(query, "UTF-8"))
+        // It can't make anything of the name, and trying again won't change that.
+        if (answer.status == HttpURLConnection.HTTP_BAD_REQUEST) return JSONObject()
         if (answer.status != HttpURLConnection.HTTP_OK) throw OnlineException()
         return try {
             JSONObject(answer.body.decodeToString())
