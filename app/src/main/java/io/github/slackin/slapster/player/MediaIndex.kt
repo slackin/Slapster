@@ -21,6 +21,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
+private const val STORAGE_TRIES = 20
+private const val STORAGE_WAIT_MS = 500L
+
 enum class MediaKind { MUSIC, VIDEO }
 
 /** An .m3u or .m3u8 file. */
@@ -129,8 +132,20 @@ class MediaIndex(private val context: Context) {
         query(collectionFor(kind), columns, where, read)
 
     private fun <T> query(collection: Uri, columns: List<String>, where: String?, read: (Cursor) -> T): List<T> {
-        val cursor = resolver.query(collection, columns.toTypedArray(), where, null, null)
+        val cursor = open(collection, columns, where)
         return cursor?.use { generateSequence { if (it.moveToNext()) read(it) else null }.toList() }.orEmpty()
+    }
+
+    /** Right after the device has started, its storage isn't there yet, while a car may already want music. */
+    private fun open(collection: Uri, columns: List<String>, where: String?): Cursor? {
+        repeat(STORAGE_TRIES) {
+            try {
+                return resolver.query(collection, columns.toTypedArray(), where, null, null)
+            } catch (_: IllegalArgumentException) {
+                Thread.sleep(STORAGE_WAIT_MS)
+            }
+        }
+        return null
     }
 
     private fun Cursor.tag(column: Int): String? =

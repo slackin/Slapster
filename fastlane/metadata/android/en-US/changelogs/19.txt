@@ -1,0 +1,4 @@
+• Browse your music from your car over Bluetooth: playlists, artists, albums, songs and folders. The car and your device have to support it; Samsung phones don't
+• After updating, open Slapster once, then turn Bluetooth off and on
+• Finding album covers continues where it was interrupted, and never checks an album twice
+• Fixes a crash when music is asked for right after your device has started

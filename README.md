@@ -20,7 +20,7 @@ The website has more, including help: https://halcyon.tel/slapster/
 - Plays the music and videos on the device, with artists, albums, folders,
   search, a queue, an equalizer, a sleep timer, and lock screen and headset control
 - Lets your car browse your music over Bluetooth, by playlist, artist, album, song
-  or folder, if the car supports it
+  or folder, if the car and your device support it
 - Moves, copies, renames and deletes files and folders on the device, for example
   from internal storage to the SD card, in the folders you let it manage
 - Finds missing album covers online, if you ask it to

@@ -56,6 +56,8 @@ class CarLibrary(private val app: SlapsterApplication) {
         isOutdated = false
         hasOldPlaylists = false
         val library = latest ?: MusicLibrary(app.mediaIndex.songs()).also { app.music = it }
+        // Without storage there's no music yet, and Android doesn't always tell when it comes.
+        if (library.songs.isEmpty()) isOutdated = true
         music = library
         val loadPlaylists = {
             try {

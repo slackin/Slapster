@@ -86,7 +86,17 @@ Keep this section current.
 - Lists for cars are split at 150 entries, as Media3 cuts them off at 256 KB. Cars
   can't play a folder, so there are "Shuffle" entries. Only the system and apps that may
   read the music get to browse.
-- To test that without a car: Google's Bumble can pair with the emulator (over netsim)
+- Some phones only let cars browse apps with certain package names, whatever other apps
+  offer, and nothing in the app can change that. Checked on both in December 2026:
+  - Samsung (Android 17): Samsung Music, its China version and the old Google Play Music.
+    See also https://support.symfonium.app/t/15068
+  - Qualcomm's Bluetooth (Moto G Play 2021, Android 11): `INTEROP_BROWSE_PLAYER_WHITE_LIST`
+    in `/system_ext/etc/bluetooth/interop_database.conf`. Its code is `Avrcp_ext`.
+  `dumpsys bluetooth_manager` shows it: "List of Browsers" on Samsung, and on Qualcomm
+  whether the app has feature bit 59.
+- When a device starts, Bluetooth and Android ask for music before the storage is there, and
+  `MediaIndex` waits for it. To test that, play a song and restart the emulator.
+- To test cars without a car: Google's Bumble can pair with the emulator (over netsim)
   and send AVRCP browsing commands.
 - Albums are grouped by `MusicLibrary`, not by Android's album ID, which splits
   compilations by singer.

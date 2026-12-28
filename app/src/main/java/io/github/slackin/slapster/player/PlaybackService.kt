@@ -289,7 +289,7 @@ class PlaybackService : MediaLibraryService() {
         private fun loadQueue(): Pair<List<MediaItem>, SavedQueue>? {
             val index = app.mediaIndex
             if (!index.hasAccess(MediaKind.MUSIC)) return null
-            val library = MusicLibrary(index.songs()).also { app.music = it }
+            val library = MusicLibrary(index.songs()).also { if (it.songs.isNotEmpty()) app.music = it }
             val saved = memory.loadQueue()?.onlyExisting(library) ?: return null
             return saved.toMediaItems(library) to saved
         }
