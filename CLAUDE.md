@@ -91,7 +91,8 @@ Keep this section current.
   - Samsung (Android 17): Samsung Music, its China version and the old Google Play Music.
     See also https://support.symfonium.app/t/15068
   - Qualcomm's Bluetooth (Moto G Play 2021, Android 11): `INTEROP_BROWSE_PLAYER_WHITE_LIST`
-    in `/system_ext/etc/bluetooth/interop_database.conf`. Its code is `Avrcp_ext`.
+    in `/system_ext/etc/bluetooth/interop_database.conf`. Its code is `Avrcp_ext`. In
+    Qualcomm's published code, Android 11 and 12 have the list, and 10 doesn't.
   `dumpsys bluetooth_manager` shows it: "List of Browsers" on Samsung, and on Qualcomm
   whether the app has feature bit 59.
 - When a device starts, Bluetooth and Android ask for music before the storage is there, and
