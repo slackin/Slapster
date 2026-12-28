@@ -1,0 +1,2 @@
+• Much smaller: the app takes about a third of the space it did
+• New in 1.5: browse your music from your car over Bluetooth, if your car supports it. Samsung and some Motorola phones block this

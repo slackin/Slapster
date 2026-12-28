@@ -21,8 +21,8 @@ android {
         applicationId = "tel.halcyon.slapster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.5.2"
+        versionCode = 20
+        versionName = "1.5.3"
     }
 
     signingConfigs {
@@ -39,6 +39,10 @@ android {
 
     buildTypes {
         release {
+            // Google Play wants large apps to be optimized. It also makes Slapster a lot smaller.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Without the key, the release build still works but isn't signed.
             signingConfig = signingConfigs.findByName("release")
         }
@@ -66,6 +70,9 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        // Tables and texts of encryption methods that file servers don't use.
+        resources.excludes += "/org/bouncycastle/pqc/**"
+        resources.excludes += "/org/bouncycastle/x509/*.properties"
     }
 }
 

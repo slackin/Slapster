@@ -22,8 +22,9 @@ delete, and create folders.
 Shows covers from the files, from images next to them, or found online when the
 user asks for that.
 
-Not built: subtitles from separate files, NFS version 4, and matching DLNA files
-with ones that were downloaded another way, as DLNA doesn't give file names.
+Not built: subtitles from separate files, NFS version 4, matching DLNA files
+with ones that were downloaded another way, as DLNA doesn't give file names, and
+SMB servers that require encryption: they refuse the login.
 Keep this section current.
 
 ## Decisions
@@ -35,8 +36,7 @@ Keep this section current.
   specific protocol.
 - SMB uses smbj, plus Rapid7's dcerpc to list shares.
 - SMB signatures are checked by `NativeCrypto`, not smbj's own Java code, which
-  held the STAR 1 to 0.2 MB/s. Servers that require SMB *encryption* still use
-  the slow code.
+  held the STAR 1 to 0.2 MB/s.
 - Four files download at once: about 7 MB/s on the STAR 1, against 3.6 for one at
   a time. Eight was no faster. Measure speed on the player, as the emulator hides
   slow code.
@@ -203,6 +203,12 @@ characters, which `SmbSource` turns back into the real ones.
 - Under WSL, the Linux `adb` can't see USB devices on Windows, and it answers
   on port 5037 for the Windows `adb.exe` too. Run the Windows one on its own
   port: `adb.exe -P 5038 devices`.
+- Release and daily builds go through R8, as Google Play wants large apps to be
+  optimized, shrunk and obfuscated from February 2027 on. It took the app from 20 to
+  7 MB. What it has to keep is in `app/proguard-rules.pro`. It breaks things that are
+  looked up by name only while the app runs, and the unit tests don't go through it. So
+  after changing libraries or those rules, try a release build with real SMB, NFS and
+  DLNA servers and a film with Dolby sound.
 
 ## Guiding principles
 
