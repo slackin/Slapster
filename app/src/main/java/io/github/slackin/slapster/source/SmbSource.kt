@@ -9,6 +9,7 @@ import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import com.rapid7.client.dcerpc.mssrvs.ServerService
@@ -18,6 +19,7 @@ import io.github.slackin.slapster.source.SourceException.Reason
 import java.io.IOException
 import java.io.InputStream
 import java.util.EnumSet
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 private const val SHARE_TYPE_MASK = 0xFFFF
@@ -65,6 +67,16 @@ private val standIns = "\"*:<>?\\|".associateBy { it + STAND_IN_OFFSET }
 
 internal fun restoreCharacters(name: String) = name.map { standIns[it] ?: it }.joinToString("")
 
+/**
+ * Servers that insist on encryption, or have a share that does, so that it's only found out
+ * once. smbj either encrypts everything or nothing, and most servers would go along with it,
+ * so it isn't used unless a server insists, as it costs a music player speed and battery.
+ */
+private val encryptingServers: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+/** The server didn't open a share, because of who asked or because it wasn't encrypted. */
+private class ShareRefusedException(val refusal: SMBApiException) : Exception(refusal)
+
 /** IDs are "share/folder/file". Neither share nor file names can contain a slash. */
 class SmbSource(
     private val address: String,
@@ -72,12 +84,9 @@ class SmbSource(
     private val port: Int = SMBClient.DEFAULT_PORT,
     private val beforeConnect: () -> Unit = {},
 ) : MusicSource {
-    private val client = SMBClient(
-        SmbConfig.builder()
-            .withTimeout(15, TimeUnit.SECONDS)
-            .withSecurityProvider(NativeCrypto())
-            .build(),
-    )
+    private val server = "$address:$port"
+    private val clients = mutableMapOf<Boolean, SMBClient>()
+    private var isEncrypting = server in encryptingServers
     private var session: Session? = null
 
     override fun list(folderId: String?): List<SourceEntry> {
@@ -118,7 +127,7 @@ class SmbSource(
     @Synchronized
     override fun close() {
         session?.let(::disconnect)
-        client.close()
+        clients.values.forEach(SMBClient::close)
     }
 
     private fun listShares(session: Session): List<SourceEntry> = try {
@@ -149,7 +158,7 @@ class SmbSource(
         val existing = openSession()
         if (existing != null) {
             try {
-                return action(existing)
+                return encryptingIfNeeded(existing, action)
             } catch (e: Exception) {
                 val failure = e.toSourceException()
                 if (failure.reason != Reason.UNREACHABLE) throw failure
@@ -158,10 +167,47 @@ class SmbSource(
         }
         return try {
             val session = connect()
-            reading(session) { action(session) }
+            reading(session) { encryptingIfNeeded(session, action) }
         } catch (e: Exception) {
             throw e.toSourceException()
         }
+    }
+
+    /**
+     * A share that insists on encryption gives the same answer as one that this user may not
+     * open. The unencrypted session stays, as something may still be read from it.
+     */
+    private fun <T> encryptingIfNeeded(session: Session, action: (Session) -> T): T = try {
+        action(session)
+    } catch (e: ShareRefusedException) {
+        synchronized(this) {
+            if (login is Login.Guest) throw e // Guests have no key for it.
+            if (isEncrypting) {
+                // Another download may have found out just now.
+                action(openSession()?.takeIf { it !== session } ?: throw e)
+            } else {
+                val encrypted = try {
+                    logIn(isEncrypted = true)
+                } catch (_: Exception) {
+                    throw e
+                }
+                try {
+                    action(encrypted)
+                } catch (_: ShareRefusedException) {
+                    encrypted.connection.closeByForce()
+                    throw e
+                } finally {
+                    // Even if a file is missing: the share did open.
+                    if (encrypted.connection.isConnected) useEncrypted(encrypted)
+                }
+            }
+        }
+    }
+
+    private fun useEncrypted(newSession: Session) {
+        isEncrypting = true
+        encryptingServers += server
+        session = newSession
     }
 
     private fun <T> reading(session: Session, read: () -> T): T = try {
@@ -179,11 +225,15 @@ class SmbSource(
     private fun connect(): Session {
         openSession()?.let { return it }
         beforeConnect()
-        val connection = client.connect(address, port)
         val newSession = try {
-            connection.authenticate(login.toAuthentication())
+            try {
+                logIn(isEncrypting)
+            } catch (e: SMBApiException) {
+                // A wrong password gets another answer than a missing encryption.
+                if (e.statusCode != ACCESS_DENIED_STATUS || isEncrypting || login is Login.Guest) throw e
+                logIn(isEncrypted = true).also(::useEncrypted)
+            }
         } catch (e: SMBApiException) {
-            connection.close(true)
             throw SourceException(
                 when {
                     e.statusCode in blockedAccountStatuses -> Reason.ACCOUNT_BLOCKED
@@ -195,31 +245,55 @@ class SmbSource(
         }
         // Samba can quietly turn an unknown user into a guest.
         if (login is Login.Account && newSession.isGuest) {
-            connection.close(true)
+            disconnect(newSession)
             throw SourceException(Reason.WRONG_LOGIN)
         }
         session = newSession
         return newSession
     }
 
+    private fun logIn(isEncrypted: Boolean): Session {
+        val client = clients.getOrPut(isEncrypted) {
+            SMBClient(
+                SmbConfig.builder()
+                    .withTimeout(15, TimeUnit.SECONDS)
+                    .withSecurityProvider(NativeCrypto())
+                    .withEncryptData(isEncrypted)
+                    .build(),
+            )
+        }
+        val connection = client.connect(address, port)
+        return try {
+            connection.authenticate(login.toAuthentication())
+        } catch (e: SMBApiException) {
+            connection.closeByForce()
+            throw e
+        }
+    }
+
     /** Leaves the current session alone if [failed] has already been replaced by another thread. */
     @Synchronized
     private fun disconnect(failed: Session) {
-        // Forced: a polite goodbye would wait for a server that may be gone.
-        try {
-            failed.connection.close(true)
-        } catch (_: IOException) {
-            // It was already closed.
-        }
+        failed.connection.closeByForce()
         if (session === failed) session = null
     }
+}
+
+/** A polite goodbye would wait for a server that may be gone. */
+private fun Connection.closeByForce() = try {
+    close(true)
+} catch (_: IOException) {
+    // It was already closed.
 }
 
 private fun FileIdBothDirectoryInformation.has(attribute: FileAttributes) =
     fileAttributes and attribute.value != 0L
 
-private fun Session.disk(id: String): DiskShare =
+private fun Session.disk(id: String): DiskShare = try {
     connectShare(id.substringBefore('/')) as? DiskShare ?: throw SourceException(Reason.NOT_FOUND)
+} catch (e: SMBApiException) {
+    throw if (e.statusCode == ACCESS_DENIED_STATUS) ShareRefusedException(e) else e
+}
 
 private fun String.pathInShare() = substringAfter('/', "").replace('/', '\\')
 
@@ -234,6 +308,7 @@ private fun Login.toAuthentication(): AuthenticationContext = when (this) {
 /** Anything the server didn't explicitly answer counts as a connection problem. */
 private fun Exception.toSourceException(): SourceException = when (this) {
     is SourceException -> this
+    is ShareRefusedException -> SourceException(Reason.ACCESS_DENIED, refusal)
     is SMBApiException -> SourceException(
         when (statusCode) {
             ACCESS_DENIED_STATUS -> Reason.ACCESS_DENIED

@@ -1,0 +1,3 @@
+• Works with file servers that require encryption. Slapster used to say that the password was wrong
+• Much smaller: the app takes about a third of the space it did
+• New in 1.5: browse your music from your car over Bluetooth, if your car supports it. Samsung and some Motorola phones block this

@@ -22,9 +22,8 @@ delete, and create folders.
 Shows covers from the files, from images next to them, or found online when the
 user asks for that.
 
-Not built: subtitles from separate files, NFS version 4, matching DLNA files
-with ones that were downloaded another way, as DLNA doesn't give file names, and
-SMB servers that require encryption: they refuse the login.
+Not built: subtitles from separate files, NFS version 4, and matching DLNA files
+with ones that were downloaded another way, as DLNA doesn't give file names.
 Keep this section current.
 
 ## Decisions
@@ -35,8 +34,12 @@ Keep this section current.
   `MusicSource`; browsing and transfer code must not depend on a
   specific protocol.
 - SMB uses smbj, plus Rapid7's dcerpc to list shares.
-- SMB signatures are checked by `NativeCrypto`, not smbj's own Java code, which
-  held the STAR 1 to 0.2 MB/s.
+- SMB is signed and encrypted by `NativeCrypto`, not smbj's own Java code, which
+  held the STAR 1 to 0.2 MB/s. On a Moto G Play, it encrypts 240 MB/s instead of 6 to 8.
+- SMB is only encrypted if a server insists on it, for all shares or for one. smbj
+  encrypts everything or nothing, so `SmbSource` first asks without. A server that
+  insists answers "access denied", at the login or when opening a share. Then it tries
+  again with encryption, and remembers that until the app is closed.
 - Four files download at once: about 7 MB/s on the STAR 1, against 3.6 for one at
   a time. Eight was no faster. Measure speed on the player, as the emulator hides
   slow code.
@@ -197,9 +200,10 @@ characters, which `SmbSource` turns back into the real ones.
   battery and makes speed measurements misleading.
 - `SmbSourceTest` has tests against a real server, skipped unless
   `SLAPSTER_TEST_SMB_PORT` is set. Use real Samba: impacket's fake server
-  refuses dcerpc's share listing. `DlnaSourceTest` and `NfsSourceTest` work the
-  same way, with `SLAPSTER_TEST_DLNA_PORT` and `SLAPSTER_TEST_NFS=1`. MiniDLNA and
-  NFS-Ganesha are fine for those.
+  refuses dcerpc's share listing. Run them again with `server smb encrypt = required`
+  for everything and for only the share, and with AES-CCM. `DlnaSourceTest` and
+  `NfsSourceTest` work the same way, with `SLAPSTER_TEST_DLNA_PORT` and
+  `SLAPSTER_TEST_NFS=1`. MiniDLNA and NFS-Ganesha are fine for those.
 - Under WSL, the Linux `adb` can't see USB devices on Windows, and it answers
   on port 5037 for the Windows `adb.exe` too. Run the Windows one on its own
   port: `adb.exe -P 5038 devices`.

@@ -1,14 +1,21 @@
 package io.github.slackin.slapster.source
 
+import com.hierynomus.security.AEADBlockCipher
+import com.hierynomus.security.Cipher.CryptMode
 import com.hierynomus.security.Mac
+import com.hierynomus.security.SecurityException
 import com.hierynomus.security.SecurityProvider
 import com.hierynomus.security.bc.BCSecurityProvider
+import com.hierynomus.security.jce.JceSecurityProvider
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Checks SMB signatures with the system's crypto, which uses the processor's
+ * Signs and encrypts SMB with the system's crypto, which uses the processor's
  * AES and SHA instructions. smbj's own choice is plain Java code, which limits
  * a music player to about 0.2 MB/s.
  */
@@ -19,6 +26,16 @@ internal class NativeCrypto(
         "AESCMAC" -> AesCmac() // SMB 3
         "HMACSHA256" -> SystemMac("HmacSHA256") // SMB 2
         else -> fallback.getMac(name)
+    }
+
+    override fun getAEADBlockCipher(name: String): AEADBlockCipher = when (name.uppercase()) {
+        "AES/GCM/NOPADDING" -> system.getAEADBlockCipher(name) // SMB 3.1.1
+        "AES/CCM/NOPADDING" -> AesCcm() // SMB 3.0, and servers that prefer it
+        else -> fallback.getAEADBlockCipher(name)
+    }
+
+    private companion object {
+        val system = JceSecurityProvider()
     }
 }
 
@@ -113,4 +130,91 @@ internal class AesCmac : Mac {
         if (block[0] < 0) result[BLOCK - 1] = (result[BLOCK - 1].toInt() xor 0x87).toByte()
         return result
     }
+}
+
+/**
+ * AES-CCM (RFC 3610), which Android doesn't offer by itself either. It encrypts in
+ * counter mode, and signs with the last block of an AES-CBC encryption of the lengths,
+ * the readable data and the message.
+ */
+internal class AesCcm : AEADBlockCipher {
+    private val counter = Cipher.getInstance("AES/CTR/NoPadding")
+    private val signer = Cipher.getInstance("AES/CBC/NoPadding")
+    private lateinit var key: SecretKeySpec
+    private lateinit var nonce: ByteArray
+    private var isEncrypting = false
+    private val readable = ByteArrayOutputStream()
+    private val received = ByteArrayOutputStream()
+
+    override fun init(mode: CryptMode, key: ByteArray, parameters: GCMParameterSpec) {
+        require(parameters.tLen == BLOCK * 8)
+        this.key = SecretKeySpec(key, "AES")
+        nonce = parameters.iv
+        isEncrypting = mode == CryptMode.ENCRYPT
+        reset()
+    }
+
+    override fun updateAAD(data: ByteArray, offset: Int, length: Int) = readable.write(data, offset, length)
+
+    /** Nothing may be used before the signature is checked, so all of it comes out of [doFinal]. */
+    override fun update(data: ByteArray, offset: Int, length: Int): ByteArray {
+        received.write(data, offset, length)
+        return ByteArray(0)
+    }
+
+    override fun doFinal(data: ByteArray, offset: Int, length: Int): ByteArray {
+        received.write(data, offset, length)
+        val input = received.toByteArray()
+        val lengthSize = BLOCK - 1 - nonce.size
+        val firstCounter = byteArrayOf((lengthSize - 1).toByte()) + nonce + ByteArray(lengthSize)
+        counter.init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(firstCounter))
+        val mask = counter.update(ByteArray(BLOCK))
+        val result = if (isEncrypting) {
+            val signature = signatureOf(input, input.size, mask)
+            input.copyOf(input.size + BLOCK).also {
+                counter.doFinal(input, 0, input.size, it, 0)
+                signature.copyInto(it, input.size)
+            }
+        } else {
+            val messageSize = input.size - BLOCK
+            if (messageSize < 0) throw SecurityException("Encrypted message is too short")
+            val message = counter.doFinal(input, 0, messageSize)
+            val signature = input.copyOfRange(messageSize, input.size)
+            if (!MessageDigest.isEqual(signature, signatureOf(message, messageSize, mask))) {
+                throw SecurityException("Encrypted message was changed on its way")
+            }
+            message
+        }
+        reset()
+        return result
+    }
+
+    override fun reset() {
+        readable.reset()
+        received.reset()
+    }
+
+    private fun signatureOf(message: ByteArray, size: Int, mask: ByteArray): ByteArray {
+        val lengthSize = BLOCK - 1 - nonce.size
+        val flags = (if (readable.size() > 0) 0x40 else 0) or ((BLOCK - 2) / 2 shl 3) or (lengthSize - 1)
+        val messageLength = ByteArray(lengthSize) { i -> (size.toLong() ushr (8 * (lengthSize - 1 - i))).toByte() }
+        var start = byteArrayOf(flags.toByte()) + nonce + messageLength
+        if (readable.size() > 0) {
+            val length = byteArrayOf((readable.size() shr 8).toByte(), readable.size().toByte())
+            start += padded(length + readable.toByteArray())
+        }
+        signer.init(Cipher.ENCRYPT_MODE, key, IvParameterSpec(ByteArray(BLOCK)))
+        var latest = signer.update(start)
+        val wholeBlocks = size / BLOCK * BLOCK
+        var from = 0
+        while (from < wholeBlocks) {
+            val count = minOf(wholeBlocks - from, CHUNK)
+            latest = signer.update(message, from, count)
+            from += count
+        }
+        if (from < size) latest = signer.update(padded(message.copyOfRange(from, size)))
+        return ByteArray(BLOCK) { i -> (latest[latest.size - BLOCK + i].toInt() xor mask[i].toInt()).toByte() }
+    }
+
+    private fun padded(data: ByteArray) = data.copyOf((data.size + BLOCK - 1) / BLOCK * BLOCK)
 }
