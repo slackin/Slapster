@@ -142,7 +142,8 @@ class PlaybackService : MediaLibraryService() {
         /** The session hears of this after us, because it's made later. */
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             val window = Timeline.Window()
-            QueueNumbers.update((0 until timeline.windowCount).map { timeline.getWindow(it, window).uid })
+            val places = (0 until timeline.windowCount).map { timeline.getWindow(it, window).uid to window.mediaItem.mediaId }
+            QueueNumbers.update(places.map { it.first }, places.map { it.second })
         }
 
         override fun onEvents(player: Player, events: Player.Events) {

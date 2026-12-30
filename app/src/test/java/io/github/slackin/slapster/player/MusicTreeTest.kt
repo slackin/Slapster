@@ -69,6 +69,29 @@ class MusicTreeTest {
         assertFalse(chump.isShuffled)
     }
 
+    /** Some phones take the number from the ID like this, see Qualcomm's BrowsedMediaPlayer_ext.parseQueueId. */
+    private val TreeEntry.number get() = id.split(",")[2].toInt().toLong()
+
+    @Test
+    fun `songs have the number that they get in the queue`() {
+        val numbers = mutableMapOf<Long, String>()
+        fun check(entries: List<TreeEntry>) {
+            for (entry in entries) {
+                if (entry.isFolder) {
+                    assertFalse(entry.id, ',' in entry.id)
+                    check(tree.children(entry.id)!!)
+                    continue
+                }
+                val chosen = tree.select(entry.id)!!
+                val first = QueueNumbers.first(chosen.songs.map { it.mediaId })
+                assertEquals(entry.title, if (entry.song == null) first - 1 else first + chosen.startAt, entry.number)
+                assertEquals("a number stands for one song", entry.title, numbers.getOrPut(entry.number) { entry.title })
+            }
+        }
+        check(tree.open())
+        assertTrue(numbers.size > 10)
+    }
+
     @Test
     fun `choosing a song plays its album from there`() {
         assertTrue("Dookie – Green Day" in tree.titles("Albums"))

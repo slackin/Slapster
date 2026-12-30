@@ -28,7 +28,9 @@ data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Bo
  * over Bluetooth. Those only show titles, and can't play a folder itself.
  *
  * Every ID says which list it is about, so that choosing a song also plays the
- * rest of its album, playlist or folder.
+ * rest of its album, playlist or folder. What can be played also has the number it will have
+ * in the queue, see [QueueNumbers]. Qualcomm's Bluetooth takes that from the ID, if it's the
+ * third part between commas, and other phones don't mind it.
  */
 class MusicTree(
     private val music: MusicLibrary,
@@ -49,8 +51,10 @@ class MusicTree(
         val parts = partsOf(id) ?: return null
         val node = node(parts) ?: return null
         val list = parts.take(2)
+        val first = QueueNumbers.first(node.songs.map(Song::mediaId))
         val entries = node.folders + node.songs.mapIndexed { index, song ->
-            TreeEntry(idOf(PLAY, *list.toTypedArray(), song.id.toString(), index.toString()), song.title, song)
+            val id = idOf(PLAY, *list.toTypedArray(), song.id.toString(), index.toString())
+            TreeEntry(id.withNumber(first + index), song.title, song)
         }
         val range = parts.getOrNull(2)
         if (range != null) {
@@ -58,7 +62,8 @@ class MusicTree(
             return entries.drop(start).take(MAX_ENTRIES)
         }
 
-        val shuffle = TreeEntry(idOf(SHUFFLE, *list.toTypedArray()), text(R.string.shuffle)).takeIf { node.toShuffle.size > 1 }
+        val shuffleId = idOf(SHUFFLE, *list.toTypedArray()).withNumber(QueueNumbers.first(node.toShuffle.map(Song::mediaId)) - 1)
+        val shuffle = TreeEntry(shuffleId, text(R.string.shuffle)).takeIf { node.toShuffle.size > 1 }
         val shown = if (entries.size <= MAX_ENTRIES) {
             entries
         } else {
@@ -179,10 +184,14 @@ class MusicTree(
         private fun idOf(vararg parts: String) = ROOT + parts.joinToString("") { "/" + URLEncoder.encode(it, "UTF-8") }
 
         private fun partsOf(id: String): List<String>? = try {
-            id.takeIf { it.startsWith("$ROOT/") }?.removePrefix("$ROOT/")?.split('/')?.map { URLDecoder.decode(it, "UTF-8") }
+            id.takeIf { it.startsWith("$ROOT/") }?.substringBefore(',')?.removePrefix("$ROOT/")?.split('/')
+                ?.map { URLDecoder.decode(it, "UTF-8") }
         } catch (_: IllegalArgumentException) {
             null
         }
+
+        /** The encoded ID itself has no commas. */
+        private fun String.withNumber(number: Long) = "$this,,$number"
 
         /** Starts with a word that says which kind it is, as an artist can be called "Unknown". */
         private fun keyOf(artist: AlbumArtist) = when (artist) {

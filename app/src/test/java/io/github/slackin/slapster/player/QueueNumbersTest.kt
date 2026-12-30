@@ -7,32 +7,47 @@ import org.junit.Test
 class QueueNumbersTest {
     private fun numbers(count: Int) = (0 until count).map(QueueNumbers::numberAt)
 
-    private fun play(vararg items: Any): List<Long> {
-        QueueNumbers.update(items.toList())
-        return numbers(items.size)
+    /** A new queue, unless places are given that were there before. */
+    private fun play(songs: List<String>, places: List<Any> = songs.map { Any() }): List<Long> {
+        QueueNumbers.update(places, songs)
+        return numbers(songs.size)
+    }
+
+    private fun album(name: String, songs: Int) = (1..songs).map { "$name/$it" }
+
+    @Test
+    fun `albums don't share numbers, but each keeps its own`() {
+        val first = play(album("a", 3))
+        val second = play(album("b", 2))
+        assertEquals(5, (first + second).toSet().size)
+        assertEquals(first, play(album("a", 3)))
+        assertEquals(List(3) { QueueNumbers.first(album("a", 3)) + it }, first)
     }
 
     @Test
-    fun `no two queues share a number`() {
-        val first = play(Any(), Any(), Any())
-        val second = play(Any(), Any())
-        assertEquals(5, (first + second).toSet().size)
-        assertTrue((first + second).all { it > 0 })
+    fun `similar lists are far apart, and all numbers fit in an Int`() {
+        val lists = (1..300L).map { listOf("song/1", "song/$it") } + (1..300L).map { listOf("song/$it", "song/1", "song/2") } +
+            (1..300).map { album("a", it) }
+        val ranges = lists.distinct().map { songs -> QueueNumbers.first(songs).let { it - 1 until it + songs.size } }.sortedBy { it.first }
+        assertTrue(ranges.zipWithNext().all { (a, b) -> a.last < b.first })
+        assertTrue(ranges.first().first > 0 && ranges.last().last < Int.MAX_VALUE)
+        assertTrue(QueueNumbers.first(album("a", 100_000)) + 100_000 < Int.MAX_VALUE)
     }
 
     @Test
     fun `songs keep their number when the queue is edited`() {
-        val (a, b, c, d) = listOf("a", "b", "c", "d")
-        val (numberA, numberB, numberC) = play(a, b, c)
-        val edited = play(c, a, d)
+        val (a, b, c, d) = List(4) { Any() }
+        val (numberA, numberB, numberC) = play(listOf("a", "b", "c"), listOf(a, b, c))
+        val edited = play(listOf("c", "a", "d", "a"), listOf(c, a, d, Any()))
         assertEquals(listOf(numberC, numberA), edited.take(2))
-        assertTrue(edited[2] !in listOf(numberA, numberB, numberC))
+        assertEquals(4, edited.toSet().size)
+        assertTrue(numberB !in edited || edited.indexOf(numberB) > 1)
     }
 
     @Test
     fun `numbers lead back to the song, but not those of an earlier queue`() {
-        val old = play(Any(), Any())
-        val now = play(Any(), Any())
+        val old = play(album("a", 2))
+        val now = play(album("b", 2))
         assertEquals(listOf(0L, 1L), now.map(QueueNumbers::indexOf))
         assertEquals(listOf(-1L, -1L), old.map(QueueNumbers::indexOf))
         assertEquals(-1L, QueueNumbers.indexOf(-1))

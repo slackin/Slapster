@@ -9,8 +9,10 @@ import io.github.slackin.slapster.source.isVideo
 internal const val SONG = "song/"
 internal const val VIDEO = "video/"
 
+val Song.mediaId: String get() = SONG + id
+
 fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
-    .setMediaId(SONG + id)
+    .setMediaId(mediaId)
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(title)

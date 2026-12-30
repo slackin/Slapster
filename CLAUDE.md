@@ -88,10 +88,12 @@ Keep this section current.
   seconds, starts and stops the service for each one, and only offers apps whose first
   level has something in it. So that level is fixed, and `CarLibrary` keeps the rest
   in memory. Android 12 makes its list of apps when Bluetooth is turned on.
-- Songs in the queue have numbers of their own (`QueueNumbers`), which cars see. Media3 counts
-  from 0 in every queue, but Bluetooth promises cars that numbers are unique, and Qualcomm's only
-  tells them about another song if its number is another one. Media3 has no setting for it, so
-  `app/build.gradle.kts` changes it while building. A test fails if Media3 changes there.
+- Cars find the playing song in their lists by its number, so songs have the same one in
+  `MusicTree` and in the queue (`QueueNumbers`). It's made from the songs of the list, so it
+  stays the same after a restart. Media3 counts from 0 in every queue and has no setting for
+  it, so `app/build.gradle.kts` changes it while building. A test fails if Media3 changes there.
+  Qualcomm's Bluetooth reads the number from the ID, as the third part between commas, and
+  otherwise makes up its own: a BMW then kept showing the first album. Folders have no number.
 - Lists for cars are split at 150 entries, as Media3 cuts them off at 256 KB. Cars
   can't play a folder, so there are "Shuffle" entries. Only the system and apps that may
   read the music get to browse.
