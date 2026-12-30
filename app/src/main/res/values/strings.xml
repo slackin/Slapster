@@ -213,6 +213,19 @@
     <string name="remember_login">Remember this login</string>
     <string name="log_in">Log in</string>
     <string name="connect_as_guest">Connect as guest</string>
+    <string name="use_key_file">Use a key file</string>
+    <string name="use_password">Use a password</string>
+    <string name="key_file">Key: %1$s</string>
+    <string name="passphrase">Passphrase, if the key has one</string>
+    <string name="not_a_key">That isn\'t a private key. Its name is usually like \"id_ed25519\", without \".pub\" at the end.</string>
+    <string name="cannot_pick_files">This device can\'t open files for that.</string>
+    <string name="host_key_new_title">Is this your server?</string>
+    <string name="host_key_new">You haven\'t connected to %1$s before. To be sure that it\'s yours, compare its fingerprint:</string>
+    <string name="host_key_new_note">Slapster remembers it, and warns you if it ever changes.</string>
+    <string name="host_key_changed_title">Not the same server as before</string>
+    <string name="host_key_changed">%1$s has another key than last time. That\'s normal if you set it up again, or if it\'s another server that got this address. If not, someone may be trying to get your password. The new fingerprint:</string>
+    <string name="host_key_changed_note">Your login wasn\'t sent.</string>
+    <string name="trust">Trust it</string>
     <string name="log_out">Log out</string>
 
     <string name="set_default">Open here by default</string>
@@ -314,6 +327,14 @@
     <string name="error_shares_hidden">Logged in, but the server won\'t list its shared folders.</string>
     <string name="error_nfs_refused">The server refused the connection. NFS servers only accept apps if the shared folder has the \"insecure\" option in /etc/exports.</string>
     <string name="error_nfs_version">This server doesn\'t offer NFS version 3, which Slapster needs.</string>
+    <string name="error_host_key_new">Open this server in the Servers tab first, to check that it\'s yours.</string>
+    <string name="error_host_key_changed">The server has another key than last time. Open it in the Servers tab to check that it\'s yours.</string>
+    <string name="error_key_needed">This server doesn\'t accept passwords, only keys. Use your key file.</string>
+    <string name="error_key_refused">The server didn\'t accept that username and key.</string>
+    <string name="error_wrong_passphrase">The key\'s passphrase is missing or wrong.</string>
+    <string name="error_turned_away">The server hung up. Many do that for a few minutes after several wrong logins. Try again later.</string>
+    <string name="error_ssh_outdated">This server only offers old encryption that isn\'t safe any more. It needs an update.</string>
+    <string name="error_sftp_missing">Logged in, but this server doesn\'t offer SFTP, which Slapster needs to list your files.</string>
     <string name="error_access_denied">You don\'t have permission to open this.</string>
     <string name="error_not_found">This isn\'t on the server any more.</string>
     <string name="error_file_changed">The file changed on the server during the download.</string>

@@ -1,7 +1,10 @@
 package io.github.slackin.slapster.source
 
+import io.github.slackin.slapster.login.HostKeys
 import io.github.slackin.slapster.login.Login
 import io.github.slackin.slapster.source.nfs.NfsSource
+import io.github.slackin.slapster.source.ssh.HostKey
+import io.github.slackin.slapster.source.ssh.SftpSource
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -10,6 +13,9 @@ enum class Protocol(val label: String, val needsLogin: Boolean) {
     SMB("SMB / Samba", needsLogin = true),
     NFS("NFS", needsLogin = false),
     DLNA("DLNA", needsLogin = false),
+
+    /** Files are read through SFTP, as SCP can't list folders. */
+    SSH("SSH (SFTP/SCP)", needsLogin = true),
 }
 
 data class Server(
@@ -28,7 +34,7 @@ data class Server(
 /**
  * A file or folder on a server.
  *
- * [id] is opaque outside the source that produced it: a path for SMB and NFS,
+ * [id] is opaque outside the source that produced it: a path for SMB, NFS and SSH,
  * an object ID for DLNA, which has no paths.
  */
 data class SourceEntry(
@@ -56,7 +62,12 @@ fun isVideoFile(name: String) = name.substringAfterLast('.', "").lowercase() in 
 fun isPlaylistFile(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8")
 
 /** The only exception a [MusicSource] throws, whatever its protocol. */
-class SourceException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {
+class SourceException(
+    val reason: Reason,
+    cause: Throwable? = null,
+    /** What the server showed, if the reason is that the user doesn't trust it yet. */
+    val hostKey: HostKey? = null,
+) : IOException(reason.name, cause) {
     enum class Reason {
         WRONG_LOGIN,
         GUEST_REFUSED,
@@ -71,6 +82,26 @@ class SourceException(val reason: Reason, cause: Throwable? = null) : IOExceptio
 
         /** The server doesn't offer the version of NFS that is needed. */
         NFS_VERSION,
+
+        /** An SSH server that the user hasn't said to trust yet. */
+        HOST_KEY_NEW,
+
+        /** Another SSH server than last time, or the same one after it was set up again. */
+        HOST_KEY_CHANGED,
+
+        /** The server only lets people in who have a key. */
+        KEY_NEEDED,
+        KEY_REFUSED,
+        WRONG_PASSPHRASE,
+
+        /** It hung up before saying anything, as SSH servers do after several wrong logins. */
+        TURNED_AWAY,
+
+        /** The server only knows encryption that isn't safe any more. */
+        SSH_OUTDATED,
+
+        /** The login worked, but the server doesn't do file transfers. */
+        SFTP_MISSING,
         ACCESS_DENIED,
         NOT_FOUND,
         FILE_CHANGED,
@@ -78,7 +109,16 @@ class SourceException(val reason: Reason, cause: Throwable? = null) : IOExceptio
     }
 
     val isAboutLogin
-        get() = reason in setOf(Reason.WRONG_LOGIN, Reason.GUEST_REFUSED, Reason.ACCOUNT_BLOCKED)
+        get() = reason in setOf(
+            Reason.WRONG_LOGIN,
+            Reason.GUEST_REFUSED,
+            Reason.ACCOUNT_BLOCKED,
+            Reason.HOST_KEY_NEW,
+            Reason.HOST_KEY_CHANGED,
+            Reason.KEY_NEEDED,
+            Reason.KEY_REFUSED,
+            Reason.WRONG_PASSPHRASE,
+        )
 
     /** True when other files on the same server may still be fine. */
     val isAboutOneItem
@@ -108,8 +148,9 @@ interface MusicSource : Closeable {
 }
 
 /** [beforeConnect] runs before each new connection, to pick the network to use. */
-fun Server.open(login: Login, beforeConnect: () -> Unit): MusicSource = when (protocol) {
+fun Server.open(login: Login, hostKeys: HostKeys, beforeConnect: () -> Unit): MusicSource = when (protocol) {
     Protocol.SMB -> SmbSource(address, login, beforeConnect = beforeConnect)
     Protocol.NFS -> NfsSource(address, beforeConnect)
     Protocol.DLNA -> DlnaSource(address, location.orEmpty(), beforeConnect)
+    Protocol.SSH -> SftpSource(address, login, trustedKey = { hostKeys.find(this) }, beforeConnect = beforeConnect)
 }

@@ -14,6 +14,14 @@ val Reason.message: Int
         Reason.SHARES_HIDDEN -> R.string.error_shares_hidden
         Reason.NFS_REFUSED -> R.string.error_nfs_refused
         Reason.NFS_VERSION -> R.string.error_nfs_version
+        Reason.HOST_KEY_NEW -> R.string.error_host_key_new
+        Reason.HOST_KEY_CHANGED -> R.string.error_host_key_changed
+        Reason.KEY_NEEDED -> R.string.error_key_needed
+        Reason.KEY_REFUSED -> R.string.error_key_refused
+        Reason.WRONG_PASSPHRASE -> R.string.error_wrong_passphrase
+        Reason.TURNED_AWAY -> R.string.error_turned_away
+        Reason.SSH_OUTDATED -> R.string.error_ssh_outdated
+        Reason.SFTP_MISSING -> R.string.error_sftp_missing
         Reason.ACCESS_DENIED -> R.string.error_access_denied
         Reason.NOT_FOUND -> R.string.error_not_found
         Reason.FILE_CHANGED -> R.string.error_file_changed

@@ -1,11 +1,16 @@
 package io.github.slackin.slapster.source
 
+import io.github.slackin.slapster.login.HostKeys
 import io.github.slackin.slapster.login.Login
 import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.source.SourceException.Reason
 
 /** Connections for playing files straight from servers, one for each server. */
-class ServerConnections(private val logins: ServerLogins, private val beforeConnect: () -> Unit) {
+class ServerConnections(
+    private val logins: ServerLogins,
+    private val hostKeys: HostKeys,
+    private val beforeConnect: () -> Unit,
+) {
     private class Connection(val login: Login, val source: MusicSource)
 
     private val connections = mutableMapOf<Server, Connection>()
@@ -17,7 +22,7 @@ class ServerConnections(private val logins: ServerLogins, private val beforeConn
             if (it.login == login) return it.source
             it.source.close()
         }
-        return server.open(login, beforeConnect).also { connections[server] = Connection(login, it) }
+        return server.open(login, hostKeys, beforeConnect).also { connections[server] = Connection(login, it) }
     }
 
     @Synchronized

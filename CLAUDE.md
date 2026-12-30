@@ -7,7 +7,7 @@ network servers, downloads it to the player's storage, and plays it.
 
 Asks for the user's folders when it's first opened. Shaking the device sends feedback.
 
-Works, for SMB, NFS and DLNA servers: scanning the network, browsing, a default
+Works, for SMB, NFS, DLNA and SSH servers: scanning the network, browsing, a default
 server and folder, downloading files or whole folders in the background (also
 after the app was closed), marking what is already on the device, finding what
 was added since last time, and playing without downloading.
@@ -22,15 +22,16 @@ delete, and create folders.
 Shows covers from the files, from images next to them, or found online when the
 user asks for that.
 
-Not built: subtitles from separate files, NFS version 4, and matching DLNA files
-with ones that were downloaded another way, as DLNA doesn't give file names.
+Not built: subtitles from separate files, NFS version 4, SSH servers on other ports than
+22, and matching DLNA files with ones that were downloaded another way, as DLNA doesn't
+give file names.
 Keep this section current.
 
 ## Decisions
 
 - Runs on the player itself. The main target is the Hicel STAR 1 (Innioasis
   G5); other Android devices should work too, so don't hardcode its details.
-- Protocols: SMB/Samba (the owner's server), NFS and DLNA. Each one implements
+- Protocols: SMB/Samba (the owner's server), NFS, DLNA and SSH. Each one implements
   `MusicSource`; browsing and transfer code must not depend on a
   specific protocol.
 - SMB uses smbj, plus Rapid7's dcerpc to list shares.
@@ -137,6 +138,18 @@ Keep this section current.
   because the owner doesn't download everything, and dates on servers mislead.
 - NFS is a small client of our own, version 3 only. Android apps can't use ports
   below 1024, so servers need the "insecure" option.
+- SSH was added for people who asked for SCP. SCP can't list folders, so `SftpSource` uses
+  SFTP, as the `scp` command does since 2022. Servers without it, such as Dropbear, get a
+  message that says so.
+- JSch only does the SSH part. `SftpConnection` reads files by itself, because JSch's own
+  SFTP client can take a lost connection for the end of a file, or pass on bytes that never
+  arrived. It asks for up to 16 parts ahead, and the files of a download share one connection.
+- The user has to trust an SSH server's key once (`HostKeys`), and again when it changes.
+  Until then, no login is sent. The key stays when logging out.
+- Only one attempt to log in is made at a time (`MaxAuthTries`), as OpenSSH 9.8 and later
+  blocks addresses after wrong logins. That looks like the server hanging up.
+- Logins are saved per protocol and address (`nameForLogin`), as one machine can offer both
+  SMB and SSH. SMB's are still under only the address, from before there was SSH.
 - DLNA links are always opened at the server's known address, as servers with
   several addresses can send another one.
 - Kotlin and Jetpack Compose, one `:app` module, minSdk 26.
@@ -203,16 +216,19 @@ characters, which `SmbSource` turns back into the real ones.
   refuses dcerpc's share listing. Run them again with `server smb encrypt = required`
   for everything and for only the share, and with AES-CCM. `DlnaSourceTest` and
   `NfsSourceTest` work the same way, with `SLAPSTER_TEST_DLNA_PORT` and
-  `SLAPSTER_TEST_NFS=1`. MiniDLNA and NFS-Ganesha are fine for those.
+  `SLAPSTER_TEST_NFS=1`. MiniDLNA and NFS-Ganesha are fine for those. `SftpSourceTest`
+  uses `SLAPSTER_TEST_SSH_PORT` and what its comment says. Try it with OpenSSH 10 too, as
+  that has newer key exchanges and blocks addresses after wrong logins.
 - Under WSL, the Linux `adb` can't see USB devices on Windows, and it answers
   on port 5037 for the Windows `adb.exe` too. Run the Windows one on its own
   port: `adb.exe -P 5038 devices`.
 - Release and daily builds go through R8, as Google Play wants large apps to be
   optimized, shrunk and obfuscated from February 2027 on. It took the app from 20 to
   7 MB. What it has to keep is in `app/proguard-rules.pro`. It breaks things that are
-  looked up by name only while the app runs, and the unit tests don't go through it. So
-  after changing libraries or those rules, try a release build with real SMB, NFS and
-  DLNA servers and a film with Dolby sound.
+  looked up by name only while the app runs, and the unit tests don't go through it. JSch
+  even goes on without what it can't load, and then calls the server outdated. So
+  after changing libraries or those rules, try a release build with real SMB, NFS,
+  DLNA and SSH servers and a film with Dolby sound.
 
 ## Guiding principles
 

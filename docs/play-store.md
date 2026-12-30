@@ -29,7 +29,7 @@ can't switch between the two without uninstalling, which the website's help expl
 **Instructions for app access:**
 
 > Playing music and videos on the device needs no login. Slapster has no accounts of
-> its own. The Servers tab connects to file servers (SMB) on the user's own local
+> its own. The Servers tab connects to file servers (SMB or SSH) on the user's own local
 > network, with that server's username and password. To try it, share a folder from
 > any Windows, Mac or Linux computer on the same Wi-Fi network, and open the Servers
 > tab. NFS and DLNA servers need no login.

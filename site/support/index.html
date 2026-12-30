@@ -159,6 +159,22 @@
 <pre><code>/srv/music 192.168.1.0/24(ro,insecure)</code></pre>
   <p>Then run <code>sudo exportfs -ra</code>.</p>
 
+  <h3 id="ssh">Using an SSH server</h3>
+  <p>If you can copy files from it with <code>scp</code> or <code>sftp</code>, Slapster can too. A few things are good to know:</p>
+  <ul>
+    <li>It has to be on your Wi-Fi network and use the usual port, 22.</li>
+    <li>If it only accepts keys, tap <b>Use a key file</b> and pick your <b>private</b> key, such as <code>id_ed25519</code>. Copy it to your
+      device first. If you let Slapster remember the login, it keeps an encrypted copy, so you can delete the file afterwards.</li>
+    <li>The first time, Slapster shows the server’s fingerprint. To compare it, run
+      <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the server.</li>
+    <li>If Slapster says it’s <b>not the same server as before</b>, and you didn’t set it up again, don’t tap <b>Trust it</b>. Your
+      login hasn’t been sent.</li>
+    <li>You start with your own folder and <b>/</b>, for music that’s kept somewhere else on the server.</li>
+    <li>“The server hung up” usually means that it blocks you for a while after wrong logins.</li>
+    <li>“This server doesn’t offer SFTP” can be solved on the server. For OpenSSH, <code>sshd_config</code> needs the line
+      <code>Subsystem sftp internal-sftp</code>. Small systems with Dropbear, such as routers, need OpenSSH’s <code>sftp-server</code>.</li>
+  </ul>
+
   <h3 id="names">A folder is called something like “A6CZ2G~9”</h3>
   <p>Its real name has a character that Windows sharing doesn’t allow, such as <code>?</code> or <code>:</code>. With Samba, add this to the
     share in <code>smb.conf</code>, and Slapster shows the real name:</p>

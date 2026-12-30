@@ -13,6 +13,7 @@ import io.github.slackin.slapster.source.SourceException
 import io.github.slackin.slapster.source.isMusic
 import io.github.slackin.slapster.source.isVideo
 import io.github.slackin.slapster.source.open
+import io.github.slackin.slapster.source.ssh.HostKey
 import io.github.slackin.slapster.transfer.DeviceCheck
 import io.github.slackin.slapster.transfer.DeviceCopy
 import io.github.slackin.slapster.transfer.DeviceLibrary
@@ -52,6 +53,8 @@ sealed interface Screen {
         val username: String = "",
         val isConnecting: Boolean = false,
         val failure: SourceException.Reason? = null,
+        /** Set while asking whether to trust the server that showed it. */
+        val hostKey: HostKey? = null,
     ) : Screen
 
     data class Browser(
@@ -208,26 +211,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun logIn(login: Login, remember: Boolean) {
         val screen = _state.value.screen as? Screen.LogIn ?: return
-        val username = (login as? Login.Account)?.username.orEmpty()
-        show(screen.copy(username = username, isConnecting = true, failure = null))
+        val username = login.username
+        show(screen.copy(username = username, isConnecting = true, failure = null, hostKey = null))
         loading?.cancel()
         loading = viewModelScope.launch {
             val connection = connectTo(screen.server, login)
             try {
                 connection.list(null)
             } catch (e: SourceException) {
-                show(screen.copy(username = username, isConnecting = false, failure = e.reason))
+                show(screen.copy(username = username, isConnecting = false, failure = e.reason, hostKey = e.hostKey))
                 return@launch
             }
             withContext(Dispatchers.IO) {
                 if (remember) {
-                    app.savedLogins.save(screen.server.address, login)
+                    app.savedLogins.save(screen.server, login)
                 } else {
-                    app.savedLogins.forget(screen.server.address)
+                    app.savedLogins.forget(screen.server)
                 }
             }
             openFolders(screen.folders)
         }
+    }
+
+    /** Logs in again with the same login, now that the user has said that it's the right server. */
+    fun trustServer(remember: Boolean) {
+        val screen = _state.value.screen as? Screen.LogIn ?: return
+        val login = connection?.login ?: return
+        app.hostKeys.trust(screen.server, screen.hostKey ?: return)
+        logIn(login, remember)
+    }
+
+    fun distrustServer() {
+        val screen = _state.value.screen as? Screen.LogIn ?: return
+        show(screen.copy(failure = null, hostKey = null))
     }
 
     fun logOut() {
@@ -272,7 +288,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (isDefault) {
             rememberFolder(connection.server, screen.folders, connection)
             if (connection.server.protocol.needsLogin) app.background.launch {
-                app.savedLogins.save(connection.server.address, connection.login)
+                app.savedLogins.save(connection.server, connection.login)
             }
         }
         return isDefault
@@ -294,8 +310,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 compareWithDevice()
             } catch (e: SourceException) {
                 if (e.isAboutLogin && connection.server.protocol.needsLogin) {
-                    val username = (connection.login as? Login.Account)?.username.orEmpty()
-                    show(Screen.LogIn(connection.server, folders, username, failure = e.reason))
+                    val username = connection.login.username
+                    show(Screen.LogIn(connection.server, folders, username, failure = e.reason, hostKey = e.hostKey))
                 } else {
                     show(screen.copy(failure = e.reason))
                 }
@@ -364,7 +380,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun connectTo(server: Server, login: Login): Connection {
         disconnect()
         app.logins.use(server, login)
-        val source = server.open(login, beforeConnect = { app.network.use() })
+        val source = server.open(login, app.hostKeys, beforeConnect = { app.network.use() })
         return Connection(server, login, source).also { connection = it }
     }
 

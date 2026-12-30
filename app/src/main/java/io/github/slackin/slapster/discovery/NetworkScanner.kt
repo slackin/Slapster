@@ -25,12 +25,12 @@ import org.xmlpull.v1.XmlPullParserException
 private const val CONNECT_TIMEOUT_MS = 1_000
 private const val NAME_TIMEOUT_MS = 1_500
 private const val DLNA_LISTEN_MS = 4_000
-private const val PARALLEL_CHECKS = 64
+private const val PARALLEL_CHECKS = 96
 
-private val portsToCheck = mapOf(445 to Protocol.SMB, 2049 to Protocol.NFS)
+private val portsToCheck = mapOf(445 to Protocol.SMB, 2049 to Protocol.NFS, 22 to Protocol.SSH)
 
 /**
- * Looks for servers on the local network. SMB and NFS servers are found by
+ * Looks for servers on the local network. SMB, NFS and SSH servers are found by
  * trying their port on every address; DLNA servers answer a multicast search.
  *
  * A server can be emitted twice: at once without a name, then with one.

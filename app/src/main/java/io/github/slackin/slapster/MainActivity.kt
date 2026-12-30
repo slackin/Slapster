@@ -450,7 +450,7 @@ private fun ServersTab(
                 onOpenDefault = model::openDefault,
                 modifier = content,
             )
-            is Screen.LogIn -> LoginScreen(screen, model::logIn, content)
+            is Screen.LogIn -> LoginScreen(screen, model::logIn, model::trustServer, model::distrustServer, content)
             is Screen.Browser -> BrowserScreen(
                 screen,
                 isDefault = state.defaultFolder?.isAt(screen) == true,

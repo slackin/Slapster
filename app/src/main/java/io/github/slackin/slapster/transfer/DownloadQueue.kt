@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import io.github.slackin.slapster.R
 import io.github.slackin.slapster.Settings
 import io.github.slackin.slapster.discovery.LocalNetwork
+import io.github.slackin.slapster.login.HostKeys
 import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.message
 import io.github.slackin.slapster.source.Server
@@ -66,6 +67,7 @@ class DownloadQueue(
     private val settings: Settings,
     private val network: LocalNetwork,
     private val logins: ServerLogins,
+    private val hostKeys: HostKeys,
     private val store: DownloadStore,
     private val background: CoroutineScope,
 ) {
@@ -158,7 +160,7 @@ class DownloadQueue(
         val login = logins.find(request.server) ?: return DownloadStatus.Failed(R.string.error_login_needed)
         return try {
             val index = if (request.skipsCopies) DeviceLibrary.open(context.contentResolver, settings)?.index() else null
-            request.server.open(login, beforeConnect = { network.use() }).use { source ->
+            request.server.open(login, hostKeys, beforeConnect = { network.use() }).use { source ->
                 val downloader = Downloader(source, PickedFolder.open(context.contentResolver, folder)) {
                     showProgress(item.id, it)
                 }

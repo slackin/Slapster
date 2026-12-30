@@ -303,6 +303,7 @@ private fun Login.toAuthentication(): AuthenticationContext = when (this) {
         val (domain, user) = splitDomain(username)
         AuthenticationContext(user, password.toCharArray(), domain)
     }
+    is Login.Key -> error("SMB has no keys")
 }
 
 /** Anything the server didn't explicitly answer counts as a connection problem. */

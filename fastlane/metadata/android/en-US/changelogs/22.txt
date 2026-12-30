@@ -1,0 +1,3 @@
+• New: SSH servers (SFTP/SCP). Browse them, play from them and download, with a password or your key file
+• Slapster shows an SSH server's fingerprint the first time, and warns you before logging in if it ever changes
+• Fixed a rare crash when the connection to an NFS server was lost during downloads

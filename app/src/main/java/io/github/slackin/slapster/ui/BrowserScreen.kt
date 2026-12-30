@@ -79,7 +79,8 @@ fun BrowserScreen(
 
     Column(modifier) {
         val path = listOf(screen.server.displayName) + screen.folders.map { it.name }
-        Header(path.last(), path.dropLast(1).joinToString(" / "), onBack = actions.onBack) {
+        // SSH servers have a folder called "/".
+        Header(path.last(), path.dropLast(1).filter { it != "/" }.joinToString(" / "), onBack = actions.onBack) {
             ActionIcon(R.drawable.ic_refresh, R.string.refresh, actions.onRefresh)
             ActionIcon(
                 if (isDefault) R.drawable.ic_star else R.drawable.ic_star_outline,

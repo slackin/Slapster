@@ -111,7 +111,7 @@ internal class RpcConnection(address: String, port: Int) : Closeable {
 
     private fun fail(cause: IOException) {
         close()
-        for (id in waiting.keys.toList()) waiting.remove(id)?.completeExceptionally(cause)
+        for (id in waiting.keys) waiting.remove(id)?.completeExceptionally(cause)
     }
 
     override fun close() {

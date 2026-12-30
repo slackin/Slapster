@@ -6,6 +6,7 @@ import io.github.slackin.slapster.art.CoverFinder
 import io.github.slackin.slapster.art.CoverStore
 import io.github.slackin.slapster.discovery.LocalNetwork
 import io.github.slackin.slapster.files.FileJobs
+import io.github.slackin.slapster.login.HostKeys
 import io.github.slackin.slapster.login.SavedLogins
 import io.github.slackin.slapster.login.ServerLogins
 import io.github.slackin.slapster.player.MediaIndex
@@ -33,6 +34,7 @@ class SlapsterApplication : Application() {
 
     val settings by lazy { Settings(this) }
     val savedLogins by lazy { SavedLogins(this) }
+    val hostKeys by lazy { HostKeys(this) }
     val network by lazy { LocalNetwork(this) }
     val mediaIndex by lazy { MediaIndex(this) }
     val playlists by lazy { Playlists(this, settings, mediaIndex) }
@@ -57,9 +59,9 @@ class SlapsterApplication : Application() {
     val logins by lazy { ServerLogins(savedLogins::load, savedLogins::forget) }
 
     /** For playing straight from servers. Browsing and downloading have connections of their own. */
-    val serverConnections by lazy { ServerConnections(logins, beforeConnect = { network.use() }) }
+    val serverConnections by lazy { ServerConnections(logins, hostKeys, beforeConnect = { network.use() }) }
     val fileJobs by lazy { FileJobs(this, background) }
     val downloads by lazy {
-        DownloadQueue(this, settings, network, logins, DownloadStore(File(filesDir, "downloads.json")), background)
+        DownloadQueue(this, settings, network, logins, hostKeys, DownloadStore(File(filesDir, "downloads.json")), background)
     }
 }

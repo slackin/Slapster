@@ -9,7 +9,7 @@ The website has more, including help: https://halcyon.tel/slapster/
 
 ## What it does
 
-- Finds SMB/Samba, NFS and DLNA servers on your Wi-Fi network
+- Finds SMB/Samba, NFS, DLNA and SSH (SFTP/SCP) servers on your Wi-Fi network
 - Opens your chosen server and folder, with a remembered login
 - Marks the files and folders that are already on your device, even if you've
   moved or renamed their folders, or keep them in several places
@@ -36,6 +36,12 @@ expects by default:
 ```
 /srv/music 192.168.1.0/24(ro,insecure)
 ```
+
+## SSH servers
+
+Slapster lists and reads files through SFTP, which is what `scp` uses these days
+too. OpenSSH has it turned on by default. You can log in with a password or a
+private key. Slapster looks for servers on port 22.
 
 ## Odd folder names?
 

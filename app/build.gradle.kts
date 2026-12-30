@@ -21,8 +21,8 @@ android {
         applicationId = "tel.halcyon.slapster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.5.4"
+        versionCode = 22
+        versionName = "1.6.0"
     }
 
     signingConfigs {
@@ -92,6 +92,7 @@ dependencies {
     implementation(files("libs/media3-decoder-ffmpeg.aar"))
     implementation(libs.smbj)
     implementation(libs.smbj.rpc)
+    implementation(libs.jsch)
 
     testImplementation(libs.json)
     testImplementation(libs.junit)

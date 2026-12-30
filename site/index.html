@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slapster: your home server’s music, in your pocket</title>
-<meta name="description" content="Slapster is a free Android app that finds the music server in your home (Samba, Windows shares, NAS, NFS or DLNA), downloads albums from it, and plays them anywhere. No ads, no account, open source.">
+<meta name="description" content="Slapster is a free Android app that finds the music server in your home (Samba, Windows shares, NAS, NFS, DLNA or SSH), downloads albums from it, and plays them anywhere. No ads, no account, open source.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/slapster-1.css">
@@ -89,7 +89,7 @@
         <section aria-labelledby="side-a">
           <h3 id="side-a">Side A: getting the music</h3>
           <ol class="tracks">
-            <li><span class="no">A1</span><div><b>It finds your server</b><p>Windows shares, Samba, most NAS boxes, NFS and DLNA. It looks through your Wi-Fi by itself.</p></div></li>
+            <li><span class="no">A1</span><div><b>It finds your server</b><p>Windows shares, Samba, most NAS boxes, NFS, DLNA and SSH. It looks through your Wi-Fi by itself.</p></div></li>
             <li><span class="no">A2</span><div><b>One song or the whole collection</b><p>Four files at a time, also with the screen off. If the Wi-Fi drops, it picks up where it stopped.</p></div></li>
             <li><span class="no">A3</span><div><b>It knows what you have</b><p>Music that’s already on your device gets a check mark, even if you moved it or renamed its folder.</p></div></li>
             <li><span class="no">A4</span><div><b>Get what’s new</b><p>One tap finds everything that was added to a folder since last time.</p></div></li>
@@ -147,6 +147,8 @@
             <td>No login. Albums you copied some other way may not get a check mark, because DLNA doesn’t share file names.</td></tr>
           <tr><th scope="row">NFS</th><td>You have a Linux or Unix file server</td>
             <td>Version 3, and the folder needs one <a href="support/#nfs">extra setting</a> to let apps in.</td></tr>
+          <tr><th scope="row">SSH (SFTP/SCP)</th><td>You log in to your server with <code>ssh</code> or copy files with <code>scp</code></td>
+            <td>Uses a password or your key file, and <a href="support/#ssh">warns you</a> if it isn’t the same server as before.</td></tr>
         </tbody>
       </table>
     </div>
