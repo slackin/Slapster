@@ -1,4 +1,12 @@
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import java.util.Properties
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.MethodVisitor
+import org.objectweb.asm.Opcodes
 
 plugins {
     alias(libs.plugins.android.application)
@@ -78,6 +86,59 @@ android {
         resources.excludes += "/org/bouncycastle/pqc/**"
         resources.excludes += "/org/bouncycastle/x509/*.properties"
     }
+}
+
+/**
+ * Makes Media3 use the numbers from QueueNumbers for the songs in the queue. QueueNumbersTest
+ * checks that what this changes still exists.
+ */
+abstract class QueueNumbersFactory : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData) = classData.className in
+        setOf("androidx.media3.session.LegacyConversions", "androidx.media3.session.MediaSessionLegacyStub")
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
+        object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            override fun visitMethod(
+                access: Int,
+                name: String,
+                descriptor: String,
+                signature: String?,
+                exceptions: Array<out String>?,
+            ): MethodVisitor? {
+                val method = super.visitMethod(access, name, descriptor, signature, exceptions)
+                return when (name + descriptor) {
+                    "convertToQueueItemId(I)J" -> null.also {
+                        method.visitCode()
+                        method.visitVarInsn(Opcodes.ILOAD, 0)
+                        method.askQueueNumbers("numberAt", "(I)J")
+                        method.visitInsn(Opcodes.LRETURN)
+                        method.visitMaxs(2, 1)
+                        method.visitEnd()
+                    }
+                    "onSkipToQueueItem(J)V" -> object : MethodVisitor(Opcodes.ASM9, method) {
+                        override fun visitCode() {
+                            super.visitCode()
+                            visitVarInsn(Opcodes.LLOAD, 1)
+                            askQueueNumbers("indexOf", "(J)J")
+                            visitVarInsn(Opcodes.LSTORE, 1)
+                        }
+                    }
+                    else -> method
+                }
+            }
+        }
+
+    private fun MethodVisitor.askQueueNumbers(name: String, descriptor: String) = visitMethodInsn(
+        Opcodes.INVOKESTATIC,
+        "io/github/slackin/slapster/player/QueueNumbers",
+        name,
+        descriptor,
+        /* isInterface = */ false,
+    )
+}
+
+androidComponents.onVariants { variant ->
+    variant.instrumentation.transformClassesWith(QueueNumbersFactory::class.java, InstrumentationScope.ALL) {}
 }
 
 dependencies {

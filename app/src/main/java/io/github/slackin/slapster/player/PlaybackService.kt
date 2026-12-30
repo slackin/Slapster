@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -137,6 +138,12 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class PlayerListener : Player.Listener {
         private var skips = 0
+
+        /** The session hears of this after us, because it's made later. */
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            val window = Timeline.Window()
+            QueueNumbers.update((0 until timeline.windowCount).map { timeline.getWindow(it, window).uid })
+        }
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
