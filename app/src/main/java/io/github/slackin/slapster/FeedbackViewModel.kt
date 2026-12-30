@@ -73,7 +73,7 @@ class FeedbackViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(isSending = true, error = null) }
         viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
-                app.network.use()
+                app.network.useForInternet()
                 val screenshot = state.screenshot?.takeIf { state.includesScreenshot }?.toJpeg()
                 Feedback(state.message.trim(), state.email.trim(), screenshot, details).send()
             }

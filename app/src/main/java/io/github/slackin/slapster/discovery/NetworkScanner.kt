@@ -1,6 +1,5 @@
 package io.github.slackin.slapster.discovery
 
-import android.net.LinkAddress
 import android.util.Xml
 import io.github.slackin.slapster.source.Protocol
 import io.github.slackin.slapster.source.Server
@@ -9,10 +8,10 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -23,45 +22,48 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
 private const val CONNECT_TIMEOUT_MS = 1_000
+
+/** A VPN takes a detour, often over mobile data. */
+private const val VPN_TIMEOUT_MS = 1_500
 private const val NAME_TIMEOUT_MS = 1_500
 private const val DLNA_LISTEN_MS = 4_000
 private const val PARALLEL_CHECKS = 96
 
-private val portsToCheck = mapOf(445 to Protocol.SMB, 2049 to Protocol.NFS, 22 to Protocol.SSH)
+/** DLNA servers don't have a port of their own. */
+private val portsToCheck = Protocol.entries.mapNotNull { protocol -> protocol.port?.let { it to protocol } }
 
 /**
  * Looks for servers on the local network. SMB, NFS and SSH servers are found by
- * trying their port on every address; DLNA servers answer a multicast search.
+ * trying their port on every address; DLNA servers answer a multicast search, which
+ * doesn't get through a VPN.
  *
  * A server can be emitted twice: at once without a name, then with one.
  */
 class NetworkScanner {
-    fun scan(own: LinkAddress): Flow<Server> = channelFlow {
-        launch { findDlnaServers { send(it) } }
-        for (host in hostsToScan(own.address.address, own.prefixLength)) {
-            for ((port, protocol) in portsToCheck) {
-                launch {
-                    if (!isOpen(host, port)) return@launch
-                    val server = Server(protocol, host)
-                    send(server)
-                    lookUpName(host)?.let { send(server.copy(name = it)) }
-                }
+    fun scan(areas: List<ScanArea>): Flow<Server> = channelFlow {
+        for (area in areas) {
+            if (area.hasMulticast) launch { findDlnaServers(area) { send(it) } }
+            // Each has its own, so that a VPN with many addresses doesn't hold up the Wi-Fi network.
+            val checks = Dispatchers.IO.limitedParallelism(PARALLEL_CHECKS)
+            for (host in area.hosts) {
+                for ((port, protocol) in portsToCheck) launch(checks) { check(area, Server(protocol, host), port) }
             }
         }
-    }.flowOn(Dispatchers.IO.limitedParallelism(PARALLEL_CHECKS))
+    }.flowOn(Dispatchers.IO)
 
-    private fun isOpen(host: String, port: Int): Boolean = try {
-        Socket().use { it.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS) }
-        true
-    } catch (_: IOException) {
-        false
+    private suspend fun ProducerScope<Server>.check(area: ScanArea, server: Server, port: Int) {
+        if (!area.reaches(server.address, port, if (area.isVpn) VPN_TIMEOUT_MS else CONNECT_TIMEOUT_MS)) return
+        send(server)
+        lookUpName(area, server.address)?.let { send(server.copy(name = it)) }
     }
 
-    private fun lookUpName(host: String): String? =
-        netBiosName(host) ?: InetAddress.getByName(host).canonicalHostName.takeIf { it != host }
+    /** DNS could ask the wrong network about what is behind a VPN. */
+    private fun lookUpName(area: ScanArea, host: String): String? = netBiosName(area, host)
+        ?: if (area.isVpn) null else InetAddress.getByName(host).canonicalHostName.takeIf { it != host }
 
-    private fun netBiosName(host: String): String? = try {
+    private fun netBiosName(area: ScanArea, host: String): String? = try {
         DatagramSocket().use { socket ->
+            area.bind(socket)
             socket.soTimeout = NAME_TIMEOUT_MS
             socket.connect(InetSocketAddress(host, NETBIOS_NAME_PORT))
             val query = netBiosNameQuery()
@@ -74,10 +76,11 @@ class NetworkScanner {
         null
     }
 
-    private suspend fun findDlnaServers(onFound: suspend (Server) -> Unit) {
+    private suspend fun findDlnaServers(area: ScanArea, onFound: suspend (Server) -> Unit) {
         val seen = mutableSetOf<String>()
         try {
             DatagramSocket().use { socket ->
+                area.bind(socket)
                 val target = InetSocketAddress(SSDP_ADDRESS, SSDP_PORT)
                 // Sent twice because Wi-Fi often drops multicast.
                 repeat(2) {

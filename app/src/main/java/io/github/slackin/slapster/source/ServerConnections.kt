@@ -9,7 +9,7 @@ import io.github.slackin.slapster.source.SourceException.Reason
 class ServerConnections(
     private val logins: ServerLogins,
     private val hostKeys: HostKeys,
-    private val beforeConnect: () -> Unit,
+    private val beforeConnect: (Server) -> Unit,
 ) {
     private class Connection(val login: Login, val source: MusicSource)
 
@@ -22,7 +22,7 @@ class ServerConnections(
             if (it.login == login) return it.source
             it.source.close()
         }
-        return server.open(login, hostKeys, beforeConnect).also { connections[server] = Connection(login, it) }
+        return server.open(login, hostKeys, beforeConnect = { beforeConnect(server) }).also { connections[server] = Connection(login, it) }
     }
 
     @Synchronized

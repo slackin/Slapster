@@ -5,6 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.slackin.slapster.discovery.NetworkScanner
+import io.github.slackin.slapster.discovery.Subnet
+import io.github.slackin.slapster.discovery.VpnLink
+import io.github.slackin.slapster.discovery.parseAddress
 import io.github.slackin.slapster.login.Login
 import io.github.slackin.slapster.source.MusicSource
 import io.github.slackin.slapster.source.Server
@@ -72,6 +75,10 @@ data class UiState(
     val servers: List<Server> = emptyList(),
     val isScanning: Boolean = false,
     val hasNetwork: Boolean = true,
+    /** A VPN keeps apps away from the Wi-Fi network. */
+    val isCutOff: Boolean = false,
+    /** Null while no VPN is on. */
+    val vpn: VpnSearch? = null,
     val defaultFolder: DefaultFolder? = null,
     val downloadFolder: Uri? = null,
     val isShowingDownloads: Boolean = false,
@@ -81,6 +88,9 @@ data class UiState(
     val downloadChoice: DownloadChoice? = null,
     val whatsNew: WhatsNew? = null,
 )
+
+/** A VPN that is on, and where servers are looked for in it. */
+data class VpnSearch(val isOn: Boolean, val networks: List<Subnet>)
 
 /** The answer to "Get what's new", or how far along finding it is. */
 sealed interface WhatsNew {
@@ -144,6 +154,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var connection: Connection? = null
+    private var scanning: Job? = null
     private var loading: Job? = null
     private var comparing: Job? = null
     private var lookingForNew: Job? = null
@@ -161,7 +172,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var lastChosenFolder = emptyList<String>()
 
     init {
+        _state.update { it.copy(vpn = vpnSearch(app.network.vpnLink())) }
         if (_state.value.defaultFolder != null) openDefault() else scan()
+        viewModelScope.launch { app.network.vpnChanges.collect(::vpnChanged) }
         viewModelScope.launch {
             downloads.map { items -> items.filterNot { it.status.isActive } }
                 .distinctUntilChanged()
@@ -172,17 +185,65 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // Servers and logging in
 
     fun scan() {
-        if (_state.value.isScanning) return
-        val own = app.network.use()
-        _state.update { it.copy(servers = emptyList(), hasNetwork = own != null, isScanning = own != null) }
-        if (own == null) return
-        viewModelScope.launch {
-            scanner.scan(own).collect { found ->
+        scanning?.cancel()
+        val vpn = _state.value.vpn?.takeIf { it.isOn }?.let { app.network.behindVpn(it.networks, knownAddresses()) }
+        val nearby = app.network.nearby()
+        val areas = listOfNotNull(nearby, vpn).filter { it.hosts.isNotEmpty() }
+        _state.update {
+            it.copy(
+                servers = emptyList(),
+                hasNetwork = nearby != null || vpn != null,
+                isCutOff = nearby?.hosts?.isEmpty() == true,
+                isScanning = areas.isNotEmpty(),
+            )
+        }
+        if (areas.isEmpty()) return
+        scanning = viewModelScope.launch {
+            scanner.scan(areas).collect { found ->
                 _state.update { it.copy(servers = it.servers.with(found)) }
             }
             _state.update { it.copy(isScanning = false) }
         }
     }
+
+    /** Turns looking for servers through the VPN on or off. It's remembered for each VPN. */
+    fun setVpnSearch(isOn: Boolean) {
+        val link = app.network.vpnLink() ?: return
+        app.settings.setVpnSearch(link.name, if (isOn) emptySet() else null)
+        vpnChanged(link)
+    }
+
+    /** Also looks around [address], for a VPN that doesn't say where servers are. */
+    fun addVpnNetwork(address: String): Boolean {
+        val link = app.network.vpnLink() ?: return false
+        val added = parseAddress(address) ?: return false
+        if (link.networksToSearch(listOf(added)).none { added in it }) return false
+        app.settings.setVpnSearch(link.name, app.settings.vpnSearch(link.name).orEmpty() + address)
+        vpnChanged(link)
+        return true
+    }
+
+    private fun vpnChanged(link: VpnLink?) {
+        val before = _state.value.vpn
+        val now = vpnSearch(link)
+        if (now == before) return
+        _state.update { it.copy(vpn = now) }
+        // What is still to be checked could now lead somewhere else.
+        val isScanning = scanning?.isActive == true
+        if (!isScanning && before?.isOn != true && now?.isOn != true) return
+        scanning?.cancel()
+        // Otherwise it's done when the user gets there.
+        if (_state.value.screen is Screen.Servers) scan() else _state.update { it.copy(servers = emptyList(), isScanning = false) }
+    }
+
+    private fun vpnSearch(link: VpnLink?): VpnSearch? = link?.let {
+        val added = app.settings.vpnSearch(it.name)
+        VpnSearch(added != null, it.networksToSearch(added.orEmpty().mapNotNull(::parseAddress) + knownAddresses()))
+    }
+
+    /** Where the user has had servers before. */
+    private fun knownAddresses(): List<Long> =
+        (listOfNotNull(app.settings.defaultFolder?.server?.address) + app.savedLogins.addresses).mapNotNull(::parseAddress)
 
     fun showServers() {
         loading?.cancel()
@@ -380,7 +441,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun connectTo(server: Server, login: Login): Connection {
         disconnect()
         app.logins.use(server, login)
-        val source = server.open(login, app.hostKeys, beforeConnect = { app.network.use() })
+        val source = server.open(login, app.hostKeys, beforeConnect = { app.network.useFor(server) })
         return Connection(server, login, source).also { connection = it }
     }
 

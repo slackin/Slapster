@@ -7,7 +7,8 @@ network servers, downloads it to the player's storage, and plays it.
 
 Asks for the user's folders when it's first opened. Shaking the device sends feedback.
 
-Works, for SMB, NFS, DLNA and SSH servers: scanning the network, browsing, a default
+Works, for SMB, NFS, DLNA and SSH servers: scanning the network, also through a VPN (not
+for DLNA), browsing, a default
 server and folder, downloading files or whole folders in the background (also
 after the app was closed), marking what is already on the device, finding what
 was added since last time, and playing without downloading.
@@ -124,7 +125,8 @@ Keep this section current.
 - Dolby and DTS sound need FFmpeg, as most devices can't decode them. Ready-made
   builds follow other Media3 versions, so
   `scripts/build-ffmpeg-decoder.sh` makes our own, under the LGPL, `app/libs/*.aar`. Rebuild
-  it when changing the Media3 version.
+  it when changing the Media3 version. It keeps the names of its functions, which the
+  release build moves to the file for Google Play, for readable crash reports.
 - Playlists are .m3u8 files in "Playlists" in the save folder, so that they
   survive reinstalling and work in other players. Other .m3u files
   are only read, or deleted: directly in folders the user picked, elsewhere with
@@ -146,6 +148,16 @@ Keep this section current.
   arrived. It asks for up to 16 parts ahead, and the files of a download share one connection.
 - The user has to trust an SSH server's key once (`HostKeys`), and again when it changes.
   Until then, no login is sent. The key stays when logging out.
+- The network behind a VPN is only searched when the user turns that on (`VpnSearch`), as it
+  could be an employer's, where it looks like an attack. It's remembered for each VPN by its
+  addresses, because Android doesn't tell apps its name. Nothing may be sent into a VPN by
+  scanning Wi-Fi either: many VPNs, such as WireGuard's app, don't let apps go around them,
+  and then what is meant for Wi-Fi ends up in the VPN (`LocalNetwork.nearby`).
+- `VpnLink` works out where to search: near servers that were used before, then where the VPN
+  says it leads, then near its DNS server. Only private addresses, and at most 1024.
+- `LocalNetwork.useFor` picks the network for a server before each connection. If it could be
+  in both, it tries Wi-Fi first, as a café can have the same addresses as home. What goes to
+  the internet (covers, feedback) uses the VPN if there is one.
 - Only one attempt to log in is made at a time (`MaxAuthTries`), as OpenSSH 9.8 and later
   blocks addresses after wrong logins. That looks like the server hanging up.
 - Logins are saved per protocol and address (`nameForLogin`), as one machine can offer both

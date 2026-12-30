@@ -16,13 +16,15 @@ val signingFile = rootProject.file("local.properties").takeIf { it.exists() }
 android {
     namespace = "io.github.slackin.slapster"
     compileSdk = 37
+    // For taking the names of functions out of the FFmpeg decoder.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "tel.halcyon.slapster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.6.0"
+        versionCode = 23
+        versionName = "1.7.0"
     }
 
     signingConfigs {
@@ -43,6 +45,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Lets Google Play show readable crash reports for the FFmpeg decoder.
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
             // Without the key, the release build still works but isn't signed.
             signingConfig = signingConfigs.findByName("release")
         }

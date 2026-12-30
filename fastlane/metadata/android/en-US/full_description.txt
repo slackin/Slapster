@@ -2,6 +2,7 @@ Slapster brings the music on your home server to your phone or music player, and
 
 GET MUSIC FROM YOUR SERVER
 • Finds servers on your Wi-Fi network by itself: SMB (Samba, Windows shares and most NAS devices), NFS, DLNA and SSH (SFTP/SCP)
+• Away from home? It also finds them through your own VPN
 • Download a song, an album or a whole collection, to internal storage or an SD card
 • See at a glance what's already on your device, even if you've moved or renamed folders
 • "Get what's new" finds what was added to a folder since last time

@@ -1,0 +1,4 @@
+• New: your home servers from anywhere. With your own VPN on, Slapster can look for servers behind it too. Turn it on in the Servers tab
+• New since 1.6: SSH servers (SFTP/SCP), with a password or your key file
+• Fixed: with some VPNs, looking for servers on Wi-Fi could search the VPN's network instead
+• Fixed: a rare crash when the connection to an NFS server was lost during downloads

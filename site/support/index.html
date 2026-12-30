@@ -87,6 +87,22 @@
     <li>Open the folder with your music, and tap the star at the top. From then on, the Servers tab opens right there.</li>
   </ol>
 
+  <h3 id="vpn">Away from home, with a VPN</h3>
+  <p>If you have a VPN to your home, such as WireGuard, Tailscale or the one in your router, Slapster can use your server from anywhere:</p>
+  <ol>
+    <li>Connect the VPN, and open the <b>Servers</b> tab.</li>
+    <li>Turn on <b>Search my VPN too</b> at the bottom of the list. Slapster remembers this for each VPN.</li>
+    <li>If your server doesn’t show up, tap <b>Add a network</b>, and type the address of your server or router at home.</li>
+  </ol>
+  <p>If you set a default folder, it opens through the VPN without searching.</p>
+  <ul>
+    <li>Only turn this on for a VPN to your own network. At work, a search like this can look like an attack.</li>
+    <li>DLNA servers can’t be found through a VPN. One that you made your default folder at home can still work.</li>
+    <li>If Slapster says that your VPN doesn’t let apps use the Wi-Fi network, you can leave Slapster out of it in the VPN app’s settings. That may be
+      called <b>excluded apps</b> or <b>split tunneling</b>.</li>
+    <li>Downloads through a VPN can use your mobile data.</li>
+  </ul>
+
   <h3>No server yet?</h3>
   <p>Any computer that shares a folder will do. On Windows, right-click your music folder and choose <b>Properties → Sharing →
     Share</b>. On a Mac, turn on <b>File Sharing</b> in the system settings, and allow Windows (SMB) sharing for your account

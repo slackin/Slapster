@@ -73,6 +73,9 @@ class SavedLogins(context: Context) {
         }
     }
 
+    /** Where these servers are. */
+    val addresses: List<String> get() = preferences.all.keys.map { it.substringAfter('/') }
+
     fun forget(server: Server) = preferences.edit().remove(server.nameForLogin).apply()
 
     private fun key(): SecretKey {

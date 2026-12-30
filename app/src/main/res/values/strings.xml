@@ -203,8 +203,16 @@
     <string name="servers_title">Music servers</string>
     <string name="scan_again">Scan again</string>
     <string name="scanning">Scanning…</string>
-    <string name="no_network">Not connected to Wi-Fi. Connect, then scan again.</string>
-    <string name="no_servers">No servers found. Check that your server is on and on the same Wi-Fi network.</string>
+    <string name="no_network">Not connected to Wi-Fi. Connect to it, or to your home with a VPN, then scan again.</string>
+    <string name="no_servers">No servers found. Check that your server is on, and on the same network.</string>
+    <string name="cut_off">Your VPN doesn\'t let apps use the Wi-Fi network. To see the servers there, turn it off, or leave Slapster out of it in the VPN app\'s settings.</string>
+    <string name="search_vpn">Search my VPN too</string>
+    <string name="search_vpn_note">Only for a VPN to your own home or network. Don\'t turn it on for one from work, or from a VPN service.</string>
+    <string name="search_vpn_unknown">Slapster can\'t tell where your servers are. Add your home network.</string>
+    <string name="add_network">Add a network</string>
+    <string name="add_network_note">Type the address of your server, or of your router at home. Slapster looks at all the addresses around it.</string>
+    <string name="network_address">Address, such as 192.168.1.10</string>
+    <string name="network_address_wrong">That isn\'t an address in a home network behind this VPN.</string>
     <string name="default_on">Default folder on %1$s</string>
 
     <string name="log_in_to">Log in to %1$s</string>
@@ -323,7 +331,7 @@
     <string name="error_wrong_login">The server didn\'t accept that username and password.</string>
     <string name="error_guest_refused">This server doesn\'t allow guests. Log in instead.</string>
     <string name="error_account_blocked">The server says this account is disabled, locked or restricted.</string>
-    <string name="error_unreachable">Couldn\'t connect. Check that the server is on and that you\'re on its Wi-Fi network.</string>
+    <string name="error_unreachable">Couldn\'t connect. Check that the server is on, and that you\'re on its Wi-Fi network or connected to it with a VPN.</string>
     <string name="error_shares_hidden">Logged in, but the server won\'t list its shared folders.</string>
     <string name="error_nfs_refused">The server refused the connection. NFS servers only accept apps if the shared folder has the \"insecure\" option in /etc/exports.</string>
     <string name="error_nfs_version">This server doesn\'t offer NFS version 3, which Slapster needs.</string>

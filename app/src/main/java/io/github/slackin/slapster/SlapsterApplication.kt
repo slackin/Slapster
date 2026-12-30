@@ -59,7 +59,7 @@ class SlapsterApplication : Application() {
     val logins by lazy { ServerLogins(savedLogins::load, savedLogins::forget) }
 
     /** For playing straight from servers. Browsing and downloading have connections of their own. */
-    val serverConnections by lazy { ServerConnections(logins, hostKeys, beforeConnect = { network.use() }) }
+    val serverConnections by lazy { ServerConnections(logins, hostKeys, network::useFor) }
     val fileJobs by lazy { FileJobs(this, background) }
     val downloads by lazy {
         DownloadQueue(this, settings, network, logins, hostKeys, DownloadStore(File(filesDir, "downloads.json")), background)

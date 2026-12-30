@@ -8,14 +8,15 @@ import io.github.slackin.slapster.source.ssh.SftpSource
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
+import java.net.URL
 
-enum class Protocol(val label: String, val needsLogin: Boolean) {
-    SMB("SMB / Samba", needsLogin = true),
-    NFS("NFS", needsLogin = false),
-    DLNA("DLNA", needsLogin = false),
+enum class Protocol(val label: String, val needsLogin: Boolean, /** Null if each server picks its own. */ val port: Int?) {
+    SMB("SMB / Samba", needsLogin = true, port = 445),
+    NFS("NFS", needsLogin = false, port = 2049),
+    DLNA("DLNA", needsLogin = false, port = null),
 
     /** Files are read through SFTP, as SCP can't list folders. */
-    SSH("SSH (SFTP/SCP)", needsLogin = true),
+    SSH("SSH (SFTP/SCP)", needsLogin = true, port = 22),
 }
 
 data class Server(
@@ -26,6 +27,8 @@ data class Server(
     val location: String? = null,
 ) {
     val displayName get() = name ?: address
+
+    val port: Int get() = protocol.port ?: location?.let { URL(it).port }?.takeIf { it > 0 } ?: 80
 
     /** One machine can offer several protocols, each with its own folders and logins. */
     fun isSameAs(other: Server) = protocol == other.protocol && address == other.address

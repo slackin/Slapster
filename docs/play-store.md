@@ -111,7 +111,7 @@ for production access. Organization accounts don't need this.
    `changelogs/<versionCode>.txt`.
 2. `./gradlew :app:bundleRelease :app:assembleRelease`
 3. Upload `app/build/outputs/bundle/release/app-release.aab` to Google Play. It has the
-   list that turns the shortened names in crash reports back into the real ones. Keep
+   lists that turn shortened names and addresses in crash reports back into real names. Keep
    `app/build/outputs/mapping/release/mapping.txt` for the GitHub version.
 4. Put `app/build/outputs/apk/release/app-release.apk` on GitHub.
 5. If the site changed, `scripts/deploy-site.sh`.

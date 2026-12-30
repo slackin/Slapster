@@ -160,7 +160,7 @@ class DownloadQueue(
         val login = logins.find(request.server) ?: return DownloadStatus.Failed(R.string.error_login_needed)
         return try {
             val index = if (request.skipsCopies) DeviceLibrary.open(context.contentResolver, settings)?.index() else null
-            request.server.open(login, hostKeys, beforeConnect = { network.use() }).use { source ->
+            request.server.open(login, hostKeys, beforeConnect = { network.useFor(request.server) }).use { source ->
                 val downloader = Downloader(source, PickedFolder.open(context.contentResolver, folder)) {
                     showProgress(item.id, it)
                 }

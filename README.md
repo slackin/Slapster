@@ -10,6 +10,7 @@ The website has more, including help: https://halcyon.tel/slapster/
 ## What it does
 
 - Finds SMB/Samba, NFS, DLNA and SSH (SFTP/SCP) servers on your Wi-Fi network
+- Finds the ones at home through your own VPN too, if you turn that on
 - Opens your chosen server and folder, with a remembered login
 - Marks the files and folders that are already on your device, even if you've
   moved or renamed their folders, or keep them in several places

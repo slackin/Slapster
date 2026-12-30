@@ -35,7 +35,14 @@ if ! grep -q "Added for Slapster" "$module/build.gradle.kts"; then
 // Added for Slapster
 android {
   ndkVersion = "$NDK_VERSION"
-  defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } }
+  defaultConfig {
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    // Without this, the result would depend on the name of the work directory.
+    externalNativeBuild { cmake { arguments += "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--strip-debug" } }
+  }
+  // Keeps the names of functions, for crash reports. Slapster's own build takes them out
+  // of the app, and puts them in the file for Google Play.
+  packaging { jniLibs.keepDebugSymbols += "**/*.so" }
 }
 GRADLE
 fi

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import io.github.slackin.slapster.discovery.VpnLink
 import io.github.slackin.slapster.source.Server
 import io.github.slackin.slapster.source.toJson
 import io.github.slackin.slapster.source.toServer
@@ -22,6 +23,7 @@ private const val DOWNLOAD_FOLDER = "download-folder"
 private const val LAST_TAB = "last-tab-name"
 private const val SET_UP = "set-up"
 private const val SHAKING = "shake-for-feedback"
+private const val VPN = "search-vpn/"
 private const val READ_WRITE =
     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -44,6 +46,15 @@ class Settings(context: Context) {
     var isShakingOn: Boolean
         get() = preferences.getBoolean(SHAKING, true)
         set(value) = preferences.edit { putBoolean(SHAKING, value) }
+
+    /**
+     * The addresses that the user added for a VPN, see [VpnLink.name]. Null if servers aren't
+     * looked for there, which is only done when the user turns it on: it could be the network
+     * of an employer, who'd take that for an attack.
+     */
+    fun vpnSearch(name: String): Set<String>? = preferences.getStringSet(VPN + name, null)?.toSet()
+
+    fun setVpnSearch(name: String, addresses: Set<String>?) = preferences.edit { putStringSet(VPN + name, addresses) }
 
     var defaultFolder: DefaultFolder?
         get() = preferences.getString(DEFAULT_FOLDER, null)?.let(::parseDefaultFolder)

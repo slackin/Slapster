@@ -448,6 +448,8 @@ private fun ServersTab(
                 onScan = model::scan,
                 onOpen = { model.openServer(it) },
                 onOpenDefault = model::openDefault,
+                onSearchVpn = model::setVpnSearch,
+                onAddNetwork = model::addVpnNetwork,
                 modifier = content,
             )
             is Screen.LogIn -> LoginScreen(screen, model::logIn, model::trustServer, model::distrustServer, content)

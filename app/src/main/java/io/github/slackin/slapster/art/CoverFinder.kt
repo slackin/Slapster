@@ -58,7 +58,7 @@ class CoverFinder(
         _state.value = CoverSearch()
         val online = OnlineCovers { url -> download(url, userAgent) }
         val job = background.launch {
-            network.use() // Wi-Fi rather than mobile data.
+            network.useForInternet()
             val status = try {
                 findCovers(music, covers, online, isInFiles = { art.isInFiles(it, CHECK_PX) }) { progress ->
                     if (progress.found != _state.value?.found) art.coverAdded()
