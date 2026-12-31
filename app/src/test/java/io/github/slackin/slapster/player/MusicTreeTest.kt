@@ -25,7 +25,7 @@ class MusicTreeTest {
     )
     private val texts = mapOf(
         R.string.playlists to "Playlists", R.string.artists to "Artists", R.string.albums to "Albums", R.string.songs to "Songs",
-        R.string.folders to "Folders", R.string.all_songs to "All songs", R.string.shuffle to "Shuffle",
+        R.string.folders to "Folders", R.string.all_songs to "All songs",
         R.string.unknown_album to "Unknown album", R.string.unknown_artist to "Unknown artist", R.string.app_name to "Slapster",
     )
 
@@ -59,14 +59,13 @@ class MusicTreeTest {
     @Test
     fun `an artist's albums, and all songs together`() {
         assertEquals(listOf("AC⚡DC", "Green Day", "Unknown artist"), tree.titles("Artists"))
-        assertEquals(listOf("Shuffle", "All songs", "Dookie", "Nimrod"), tree.titles("Artists", "Green Day"))
-        assertEquals(listOf("Burnout", "Chump", "Shuffle"), tree.titles("Artists", "Green Day", "Dookie"))
+        assertEquals(listOf("All songs", "Dookie", "Nimrod"), tree.titles("Artists", "Green Day"))
+        assertEquals(listOf("Burnout", "Chump"), tree.titles("Artists", "Green Day", "Dookie"))
         assertEquals("a single album is skipped", listOf("T.N.T."), tree.titles("Artists", "AC⚡DC"))
 
         val chump = tree.choose("Chump", "Artists", "Green Day", "All songs")
         assertEquals(listOf("Burnout", "Chump", "Redundant"), chump.titles())
         assertEquals(1, chump.startAt)
-        assertFalse(chump.isShuffled)
     }
 
     /** Some phones take the number from the ID like this, see Qualcomm's BrowsedMediaPlayer_ext.parseQueueId. */
@@ -84,7 +83,7 @@ class MusicTreeTest {
                 }
                 val chosen = tree.select(entry.id)!!
                 val first = QueueNumbers.first(chosen.songs.map { it.mediaId })
-                assertEquals(entry.title, if (entry.song == null) first - 1 else first + chosen.startAt, entry.number)
+                assertEquals(entry.title, first + chosen.startAt, entry.number)
                 assertEquals("a number stands for one song", entry.title, numbers.getOrPut(entry.number) { entry.title })
             }
         }
@@ -103,17 +102,14 @@ class MusicTreeTest {
     @Test
     fun `a song that is in a playlist twice plays from the right place`() {
         val entries = tree.open("Playlists", "Mix")
-        assertEquals(listOf("Chump", "loose", "Chump", "Shuffle"), entries.map { it.title })
-        assertEquals(listOf(0, 1, 2), entries.dropLast(1).map { tree.select(it.id)!!.startAt })
+        assertEquals(listOf("Chump", "loose", "Chump"), entries.map { it.title })
+        assertEquals(listOf(0, 1, 2), entries.map { tree.select(it.id)!!.startAt })
     }
 
     @Test
     fun `folders start below what they all have in common`() {
-        assertEquals(listOf("loose", "AC⚡DC & co", "Green Day", "Shuffle"), tree.titles("Folders"))
-        assertEquals(listOf("Shuffle", "Dookie", "Nimrod"), tree.titles("Folders", "Green Day"))
-        val all = tree.choose("Shuffle", "Folders", "Green Day")
-        assertTrue(all.isShuffled)
-        assertEquals(setOf("Burnout", "Chump", "Redundant"), all.titles().toSet())
+        assertEquals(listOf("loose", "AC⚡DC & co", "Green Day"), tree.titles("Folders"))
+        assertEquals(listOf("Dookie", "Nimrod"), tree.titles("Folders", "Green Day"))
         assertEquals("only what's in the folder itself", listOf("loose"), tree.choose("loose", "Folders").titles())
     }
 
@@ -129,7 +125,7 @@ class MusicTreeTest {
         check(tree, tree.open())
     }
 
-    /** A BMW marked "Voodoo People" while "Cowgirl" played, as there was a "Shuffle" above them. */
+    /** A BMW marked "Voodoo People" while "Cowgirl" played, as there was an entry to shuffle above them. */
     @Test
     fun `a song has the same place in its list as in the queue`() {
         val many = (1..400).map { song("Music/Many/%03d.mp3".format(it), "Someone", "Big") } + song("Music/Many/More/x.mp3", "Someone", "More")
@@ -137,7 +133,7 @@ class MusicTreeTest {
             fun check(entries: List<TreeEntry>) {
                 entries.forEachIndexed { place, entry ->
                     if (entry.isFolder) check(tree.children(entry.id)!!)
-                    if (entry.song == null) return@forEachIndexed
+                    if (entry.isFolder) return@forEachIndexed
                     val chosen = tree.select(entry.id)!!
                     assertEquals(entry.title, place, chosen.startAt)
                     assertEquals(entry.song, chosen.songs[place])
@@ -167,7 +163,7 @@ class MusicTreeTest {
     fun `long lists are split, and still play as a whole`() {
         val songs = (1..400).map { song("Music/%03d.mp3".format(it), "Someone", "Big") }
         val big = MusicTree(MusicLibrary(songs), { emptyList() }, texts::getValue)
-        assertEquals(listOf("Shuffle", "001 – 150", "151 – 300", "301 – 400"), big.titles("Songs"))
+        assertEquals(listOf("001 – 150", "151 – 300", "301 – 400"), big.titles("Songs"))
         val part = big.open("Songs", "151 – 300")
         assertEquals(150, part.size)
         assertEquals("151", part.first().title)

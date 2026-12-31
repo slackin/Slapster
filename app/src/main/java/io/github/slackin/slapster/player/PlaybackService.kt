@@ -265,7 +265,6 @@ class PlaybackService : MediaLibraryService() {
                 ?: return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             return future {
                 val selection = checkNotNull(withContext(Dispatchers.IO) { app.carLibrary.tree()?.select(chosen) }) { "It's gone" }
-                if (selection.isShuffled) player.shuffleModeEnabled = true
                 val songs = selection.songs.mapNotNull { it.toMediaItem().withFile(isOwnApp = false) }
                 MediaItemsWithStartPosition(songs, selection.startAt, C.TIME_UNSET)
             }

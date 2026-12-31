@@ -19,7 +19,7 @@ object QueueNumbers {
     /**
      * The number of the first of these songs, given by their media IDs. The others follow. It
      * depends on nothing else, so it's the same in a folder and in the queue, and after a
-     * restart, and lists with other songs get others. Leaves room for one before it.
+     * restart, and lists with other songs get others.
      */
     fun first(songs: List<String>): Long {
         // Mixed well, as hash codes of similar lists are close to each other (from MurmurHash3).
@@ -28,7 +28,7 @@ object QueueNumbers {
         hash = (hash xor (hash ushr 13)) * -0x3d4d51cb
         hash = hash xor (hash ushr 16)
         // Bluetooth on some phones only takes positive ones that fit in an Int.
-        return 2 + (hash.toLong() and 0xFFFFFFFF) % (Int.MAX_VALUE - songs.size - 2)
+        return 1 + (hash.toLong() and 0xFFFFFFFF) % (Int.MAX_VALUE - songs.size - 1)
     }
 
     /**

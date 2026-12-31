@@ -15,13 +15,13 @@ private const val MAX_ENTRIES = 150
 data class TreeEntry(
     val id: String,
     val title: String,
-    /** Null for folders, and for the entry that shuffles a list. */
+    /** Null for folders. */
     val song: Song? = null,
     val isFolder: Boolean = false,
 )
 
 /** What to play after something in a [MusicTree] was chosen. */
-data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Boolean)
+data class Selection(val songs: List<Song>, val startAt: Int)
 
 /**
  * The music on the device as folders, for cars and other devices that browse it
@@ -33,7 +33,8 @@ data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Bo
  * third part between commas, and other phones don't mind it.
  *
  * A BMW marks the song in the queue that has the same place as the one that was picked in a folder.
- * So songs come first in every list, and what else there is goes below them.
+ * So songs come first in every list, with folders below them, and there is nothing else, such as an
+ * entry to shuffle them. That can only be done with the car's own button, or in the app.
  *
  * Qualcomm's Bluetooth also takes the names of the folders that the car is in from their IDs, by splitting them at
  * slashes. If that gives fewer names than there are folders, it crashes, which turns Bluetooth
@@ -45,7 +46,7 @@ class MusicTree(
     loadPlaylists: () -> List<Playlist>,
     private val text: (id: Int) -> String,
 ) {
-    private class Node(val title: String, val folders: List<TreeEntry>, val songs: List<Song>, val toShuffle: List<Song> = songs)
+    private class Node(val title: String, val folders: List<TreeEntry>, val songs: List<Song>)
 
     private val artists = music.artists.associateBy { keyOf(it.artist) }
     private val albums = music.albums.associateBy { it.id }
@@ -68,15 +69,13 @@ class MusicTree(
         val entries = (songs + node.folders.drop((start - node.songs.size).coerceAtLeast(0))).take(MAX_ENTRIES)
         if (parts.size > 2) return entries
 
-        val shuffleId = idOf(SHUFFLE, *list).withNumber(QueueNumbers.first(node.toShuffle.map(Song::mediaId)) - 1)
-        val shuffle = TreeEntry(shuffleId, text(R.string.shuffle)).takeIf { node.toShuffle.size > 1 }
         if (count > MAX_ENTRIES) {
             val titles = node.songs.map { it.title } + node.folders.map { it.title }
-            return listOfNotNull(shuffle) + titles.chunked(MAX_ENTRIES).mapIndexed { index, part ->
+            return titles.chunked(MAX_ENTRIES).mapIndexed { index, part ->
                 folderEntry("${short(part.first())} – ${short(part.last())}", *list, (index * MAX_ENTRIES).toString())
             }
         }
-        return if (songs.isEmpty()) listOfNotNull(shuffle) + entries else entries + listOfNotNull(shuffle)
+        return entries
     }
 
     /** A part of a long list also starts the queue, see [MusicTree]. */
@@ -92,9 +91,6 @@ class MusicTree(
     fun select(id: String): Selection? {
         val parts = partsOf(id) ?: return null
         val node = node(parts.drop(1).take(2)) ?: return null
-        if (parts.first() == SHUFFLE) {
-            return node.toShuffle.takeIf { it.isNotEmpty() }?.let { Selection(it, it.indices.random(), isShuffled = true) }
-        }
         if (parts.first() != PLAY || parts.size != 5) return null
         val songId = parts[3].toLongOrNull()
         val index = parts[4].toIntOrNull()
@@ -102,7 +98,7 @@ class MusicTree(
         val place = index?.takeIf { node.songs.getOrNull(it)?.id == songId } ?: node.songs.indexOfFirst { it.id == songId }
         if (place < 0) return null
         val part = if (node.songs.size + node.folders.size > MAX_ENTRIES) place / MAX_ENTRIES * MAX_ENTRIES else 0
-        return Selection(node.songs.startingAt(part), place - part, isShuffled = false)
+        return Selection(node.songs.startingAt(part), place - part)
     }
 
     private fun node(parts: List<String>): Node? {
@@ -132,7 +128,7 @@ class MusicTree(
                 val all = folderEntry(text(R.string.all_songs), ARTIST_SONGS, key)
                 val albums = artist.albums.map { folderEntry(nameOf(it), ALBUM, it.id) }
                 // One album doesn't need a folder of its own.
-                Node(nameOf(artist.artist), if (single == null) listOf(all) + albums else emptyList(), single?.songs.orEmpty(), artist.songs)
+                Node(nameOf(artist.artist), if (single == null) listOf(all) + albums else emptyList(), single?.songs.orEmpty())
             }
             ARTIST_SONGS -> artists[key]?.let { Node(text(R.string.all_songs), emptyList(), it.songs) }
             FOLDER -> folders.at(key)?.let(::node)
@@ -144,7 +140,6 @@ class MusicTree(
         folder.name.ifEmpty { text(R.string.folders) },
         folder.folders.map { folderEntry(it.name, FOLDER, it.path) },
         folder.songs,
-        folder.allSongs,
     )
 
     private fun nameOf(album: Album) = album.name ?: text(R.string.unknown_album)
@@ -169,7 +164,6 @@ class MusicTree(
         private const val ALBUM = "album"
         private const val FOLDER = "folder"
         private const val PLAY = "play"
-        private const val SHUFFLE = "shuffle"
 
         /**
          * The first level never changes, and is known without reading any music.
@@ -224,7 +218,6 @@ class MusicTree(
 /** A folder with music somewhere in it. [path] is like "Music/Green Day", without the storage's name. */
 class MusicFolder private constructor(val path: String, val songs: List<Song>, val folders: List<MusicFolder>) {
     val name get() = path.substringAfterLast('/')
-    val allSongs: List<Song> get() = songs + folders.flatMap { it.allSongs }
 
     fun at(path: String): MusicFolder? = when {
         path == this.path -> this
