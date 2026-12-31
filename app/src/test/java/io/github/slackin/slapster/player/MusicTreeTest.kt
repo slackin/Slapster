@@ -78,7 +78,7 @@ class MusicTreeTest {
         fun check(entries: List<TreeEntry>) {
             for (entry in entries) {
                 if (entry.isFolder) {
-                    assertFalse(entry.id, ',' in entry.id)
+                    assertEquals("no number", "", entry.id.split(",")[2])
                     check(tree.children(entry.id)!!)
                     continue
                 }
@@ -129,6 +129,22 @@ class MusicTreeTest {
         check(tree, tree.open())
     }
 
+    /** What Qualcomm's Bluetooth does, in BrowsedMediaPlayer_ext.java. */
+    @Test
+    fun `a phone finds a name for every folder that a car is in`() {
+        assertEquals(1, MusicTree.ROOT.split("/").size)
+        fun check(entries: List<TreeEntry>) {
+            for (folder in entries.filter { it.isFolder }) {
+                assertFalse(folder.id, '/' in folder.id)
+                val name = folder.id.split(",")[4]
+                assertTrue(folder.id, name.isNotBlank() && folder.id.split(",").size == 5)
+                if (folder.title.none { it in ",/\n" }) assertEquals(folder.title, name)
+                check(tree.children(folder.id)!!)
+            }
+        }
+        check(tree.open())
+    }
+
     @Test
     fun `long lists are split, and still play as a whole`() {
         val songs = (1..400).map { song("Music/%03d.mp3".format(it), "Someone", "Big") }
@@ -155,10 +171,10 @@ class MusicTreeTest {
 
     @Test
     fun `nonsense from other apps is refused`() {
-        for (id in listOf("", "song/1", "library/", "library/play", "library/play/songs", "library/%zz", "library/songs//x", "library/songs//-5")) {
+        for (id in listOf("", "song/1", "library:", "library:play", "library:play:songs", "library:%zz", "library:songs::x", "library:songs::-5")) {
             assertNull(id, tree.select(id))
         }
-        for (id in listOf("library/nothing/", "library/songs//-5", "library/songs//99", "library/songs//x")) assertNull(id, tree.children(id))
+        for (id in listOf("library:nothing:", "library:songs::-5", "library:songs::99", "library:songs::x")) assertNull(id, tree.children(id))
         assertNull(tree.children("song/1"))
         assertFalse(MusicTree.has("song/1"))
     }

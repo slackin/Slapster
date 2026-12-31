@@ -14,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -194,6 +195,15 @@ class PlaybackService : MediaLibraryService() {
             PackageManager.PERMISSION_GRANTED
 
     private inner class SessionCallback : MediaLibrarySession.Callback {
+        /** When a song of the queue is picked in a BMW, it pauses first, and then only says which song. */
+        override fun onPlayerCommandRequest(session: MediaSession, controller: ControllerInfo, playerCommand: Int): Int {
+            if (playerCommand == Player.COMMAND_SEEK_TO_MEDIA_ITEM && controller.uid == Process.BLUETOOTH_UID) {
+                // This is asked before the player goes to the song.
+                scope.launch { Util.handlePlayButtonAction(player) }
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: ControllerInfo,

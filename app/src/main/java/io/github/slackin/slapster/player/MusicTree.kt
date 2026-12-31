@@ -31,6 +31,10 @@ data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Bo
  * rest of its album, playlist or folder. What can be played also has the number it will have
  * in the queue, see [QueueNumbers]. Qualcomm's Bluetooth takes that from the ID, if it's the
  * third part between commas, and other phones don't mind it.
+ *
+ * It also takes the names of the folders that the car is in from their IDs, by splitting them at
+ * slashes. If that gives fewer names than there are folders, it crashes, which turns Bluetooth
+ * off for a moment. So the IDs have no slashes, and then it uses the fifth part between commas.
  */
 class MusicTree(
     private val music: MusicLibrary,
@@ -69,7 +73,7 @@ class MusicTree(
         } else {
             entries.chunked(MAX_ENTRIES).mapIndexed { index, part ->
                 val title = "${short(part.first().title)} – ${short(part.last().title)}"
-                TreeEntry(idOf(*list.toTypedArray(), (index * MAX_ENTRIES).toString()), title, isFolder = true)
+                folderEntry(title, *list.toTypedArray(), (index * MAX_ENTRIES).toString())
             }
         }
         return listOfNotNull(shuffle) + shown
@@ -101,17 +105,17 @@ class MusicTree(
         return when (parts.firstOrNull()) {
             PLAYLISTS -> Node(
                 text(R.string.playlists),
-                playlists.map { TreeEntry(idOf(PLAYLIST, it.id), it.name, isFolder = true) },
+                playlists.map { folderEntry(it.name, PLAYLIST, it.id) },
                 emptyList(),
             )
             ARTISTS -> Node(
                 text(R.string.artists),
-                artists.map { (key, artist) -> TreeEntry(idOf(ARTIST, key), nameOf(artist.artist), isFolder = true) },
+                artists.map { (key, artist) -> folderEntry(nameOf(artist.artist), ARTIST, key) },
                 emptyList(),
             )
             ALBUMS -> Node(
                 text(R.string.albums),
-                music.albums.map { TreeEntry(idOf(ALBUM, it.id), "${nameOf(it)} – ${nameOf(it.artist)}", isFolder = true) },
+                music.albums.map { folderEntry("${nameOf(it)} – ${nameOf(it.artist)}", ALBUM, it.id) },
                 emptyList(),
             )
             SONGS -> Node(text(R.string.songs), emptyList(), music.songs)
@@ -120,8 +124,8 @@ class MusicTree(
             ALBUM -> albums[key]?.let { Node(nameOf(it), emptyList(), it.songs) }
             ARTIST -> artists[key]?.let { artist ->
                 val single = artist.albums.singleOrNull()
-                val all = TreeEntry(idOf(ARTIST_SONGS, key), text(R.string.all_songs), isFolder = true)
-                val albums = artist.albums.map { TreeEntry(idOf(ALBUM, it.id), nameOf(it), isFolder = true) }
+                val all = folderEntry(text(R.string.all_songs), ARTIST_SONGS, key)
+                val albums = artist.albums.map { folderEntry(nameOf(it), ALBUM, it.id) }
                 // One album doesn't need a folder of its own.
                 Node(nameOf(artist.artist), if (single == null) listOf(all) + albums else emptyList(), single?.songs.orEmpty(), artist.songs)
             }
@@ -133,7 +137,7 @@ class MusicTree(
 
     private fun node(folder: MusicFolder) = Node(
         folder.name.ifEmpty { text(R.string.folders) },
-        folder.folders.map { TreeEntry(idOf(FOLDER, it.path), it.name, isFolder = true) },
+        folder.folders.map { folderEntry(it.name, FOLDER, it.path) },
         folder.songs,
         folder.allSongs,
     )
@@ -167,7 +171,7 @@ class MusicTree(
          * Android only offers apps to a car if this has something in it at once.
          */
         fun top(text: (id: Int) -> String): List<TreeEntry> {
-            fun entry(kind: String, @StringRes title: Int) = TreeEntry(idOf(kind, ""), text(title), isFolder = true)
+            fun entry(kind: String, @StringRes title: Int) = folderEntry(text(title), kind, "")
             return listOf(
                 entry(PLAYLISTS, R.string.playlists),
                 entry(ARTISTS, R.string.artists),
@@ -178,13 +182,13 @@ class MusicTree(
         }
 
         /** Whether an ID is from here, and not of a song by itself. */
-        fun has(id: String) = id == ROOT || id.startsWith("$ROOT/")
+        fun has(id: String) = id == ROOT || id.startsWith("$ROOT:")
 
         /** Encoded, because Android's Bluetooth can't deal with line breaks in them. */
-        private fun idOf(vararg parts: String) = ROOT + parts.joinToString("") { "/" + URLEncoder.encode(it, "UTF-8") }
+        private fun idOf(vararg parts: String) = ROOT + parts.joinToString("") { ":" + URLEncoder.encode(it, "UTF-8") }
 
         private fun partsOf(id: String): List<String>? = try {
-            id.takeIf { it.startsWith("$ROOT/") }?.substringBefore(',')?.removePrefix("$ROOT/")?.split('/')
+            id.takeIf { it.startsWith("$ROOT:") }?.substringBefore(',')?.removePrefix("$ROOT:")?.split(':')
                 ?.map { URLDecoder.decode(it, "UTF-8") }
         } catch (_: IllegalArgumentException) {
             null
@@ -193,6 +197,11 @@ class MusicTree(
         /** The encoded ID itself has no commas. */
         private fun String.withNumber(number: Long) = "$this,,$number"
 
+        private fun folderEntry(title: String, vararg parts: String): TreeEntry {
+            val name = title.map { if (it in ",/" || it.isISOControl()) ' ' else it }.joinToString("").take(LONGEST_NAME)
+            return TreeEntry("${idOf(*parts)},,,,$name", title, isFolder = true)
+        }
+
         /** Starts with a word that says which kind it is, as an artist can be called "Unknown". */
         private fun keyOf(artist: AlbumArtist) = when (artist) {
             is AlbumArtist.Named -> "named ${artist.name.lowercase()}"
@@ -200,6 +209,7 @@ class MusicTree(
             AlbumArtist.Unknown -> "unknown"
         }
 
+        private const val LONGEST_NAME = 60
         private const val SHORT = 14
 
         private fun short(title: String) = if (title.length <= SHORT) title else title.take(SHORT).trimEnd() + "…"
