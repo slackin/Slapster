@@ -60,7 +60,7 @@ class MusicTreeTest {
     fun `an artist's albums, and all songs together`() {
         assertEquals(listOf("AC⚡DC", "Green Day", "Unknown artist"), tree.titles("Artists"))
         assertEquals(listOf("Shuffle", "All songs", "Dookie", "Nimrod"), tree.titles("Artists", "Green Day"))
-        assertEquals(listOf("Shuffle", "Burnout", "Chump"), tree.titles("Artists", "Green Day", "Dookie"))
+        assertEquals(listOf("Burnout", "Chump", "Shuffle"), tree.titles("Artists", "Green Day", "Dookie"))
         assertEquals("a single album is skipped", listOf("T.N.T."), tree.titles("Artists", "AC⚡DC"))
 
         val chump = tree.choose("Chump", "Artists", "Green Day", "All songs")
@@ -103,13 +103,13 @@ class MusicTreeTest {
     @Test
     fun `a song that is in a playlist twice plays from the right place`() {
         val entries = tree.open("Playlists", "Mix")
-        assertEquals(listOf("Shuffle", "Chump", "loose", "Chump"), entries.map { it.title })
-        assertEquals(listOf(0, 1, 2), entries.drop(1).map { tree.select(it.id)!!.startAt })
+        assertEquals(listOf("Chump", "loose", "Chump", "Shuffle"), entries.map { it.title })
+        assertEquals(listOf(0, 1, 2), entries.dropLast(1).map { tree.select(it.id)!!.startAt })
     }
 
     @Test
     fun `folders start below what they all have in common`() {
-        assertEquals(listOf("Shuffle", "AC⚡DC & co", "Green Day", "loose"), tree.titles("Folders"))
+        assertEquals(listOf("loose", "AC⚡DC & co", "Green Day", "Shuffle"), tree.titles("Folders"))
         assertEquals(listOf("Shuffle", "Dookie", "Nimrod"), tree.titles("Folders", "Green Day"))
         val all = tree.choose("Shuffle", "Folders", "Green Day")
         assertTrue(all.isShuffled)
@@ -127,6 +127,24 @@ class MusicTreeTest {
             }
         }
         check(tree, tree.open())
+    }
+
+    /** A BMW marked "Voodoo People" while "Cowgirl" played, as there was a "Shuffle" above them. */
+    @Test
+    fun `a song has the same place in its list as in the queue`() {
+        val many = (1..400).map { song("Music/Many/%03d.mp3".format(it), "Someone", "Big") } + song("Music/Many/More/x.mp3", "Someone", "More")
+        for (tree in listOf(tree, MusicTree(MusicLibrary(many), { emptyList() }, texts::getValue))) {
+            fun check(entries: List<TreeEntry>) {
+                entries.forEachIndexed { place, entry ->
+                    if (entry.isFolder) check(tree.children(entry.id)!!)
+                    if (entry.song == null) return@forEachIndexed
+                    val chosen = tree.select(entry.id)!!
+                    assertEquals(entry.title, place, chosen.startAt)
+                    assertEquals(entry.song, chosen.songs[place])
+                }
+            }
+            check(tree.open())
+        }
     }
 
     /** What Qualcomm's Bluetooth does, in BrowsedMediaPlayer_ext.java. */
@@ -155,7 +173,7 @@ class MusicTreeTest {
         assertEquals("151", part.first().title)
         val selection = big.select(part.first().id)!!
         assertEquals(400, selection.songs.size)
-        assertEquals(150, selection.startAt)
+        assertEquals("151", selection.songs[selection.startAt].title)
     }
 
     @Test

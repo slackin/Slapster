@@ -97,6 +97,8 @@ Keep this section current.
 - IDs in `MusicTree` must not have slashes: Qualcomm's Bluetooth takes the names of folders from
   them, and crashed when a BMW asked again while it was inside a folder.
 - A BMW pauses before it picks a song from the queue, so `PlaybackService` starts playing then.
+- A BMW marks the song in the queue at the place that the picked one has in its folder. So songs
+  come first in the lists of `MusicTree`, and "Shuffle" last. A part of a long list starts the queue.
 - Lists for cars are split at 150 entries, as Media3 cuts them off at 256 KB. Cars
   can't play a folder, so there are "Shuffle" entries. Only the system and apps that may
   read the music get to browse.

@@ -32,7 +32,10 @@ data class Selection(val songs: List<Song>, val startAt: Int, val isShuffled: Bo
  * in the queue, see [QueueNumbers]. Qualcomm's Bluetooth takes that from the ID, if it's the
  * third part between commas, and other phones don't mind it.
  *
- * It also takes the names of the folders that the car is in from their IDs, by splitting them at
+ * A BMW marks the song in the queue that has the same place as the one that was picked in a folder.
+ * So songs come first in every list, and what else there is goes below them.
+ *
+ * Qualcomm's Bluetooth also takes the names of the folders that the car is in from their IDs, by splitting them at
  * slashes. If that gives fewer names than there are folders, it crashes, which turns Bluetooth
  * off for a moment. So the IDs have no slashes, and then it uses the fifth part between commas.
  */
@@ -54,30 +57,30 @@ class MusicTree(
         if (id == ROOT) return top(text)
         val parts = partsOf(id) ?: return null
         val node = node(parts) ?: return null
-        val list = parts.take(2)
-        val first = QueueNumbers.first(node.songs.map(Song::mediaId))
-        val entries = node.folders + node.songs.mapIndexed { index, song ->
-            val id = idOf(PLAY, *list.toTypedArray(), song.id.toString(), index.toString())
-            TreeEntry(id.withNumber(first + index), song.title, song)
+        val list = parts.take(2).toTypedArray()
+        val count = node.songs.size + node.folders.size
+        val start = parts.getOrNull(2)?.let { part -> part.toIntOrNull()?.takeIf { it in 0 until count } ?: return null } ?: 0
+        val queue = node.songs.startingAt(start)
+        val first = QueueNumbers.first(queue.map(Song::mediaId))
+        val songs = node.songs.drop(start).mapIndexed { place, song ->
+            TreeEntry(idOf(PLAY, *list, song.id.toString(), (start + place).toString()).withNumber(first + place), song.title, song)
         }
-        val range = parts.getOrNull(2)
-        if (range != null) {
-            val start = range.toIntOrNull()?.takeIf { it in entries.indices } ?: return null
-            return entries.drop(start).take(MAX_ENTRIES)
-        }
+        val entries = (songs + node.folders.drop((start - node.songs.size).coerceAtLeast(0))).take(MAX_ENTRIES)
+        if (parts.size > 2) return entries
 
-        val shuffleId = idOf(SHUFFLE, *list.toTypedArray()).withNumber(QueueNumbers.first(node.toShuffle.map(Song::mediaId)) - 1)
+        val shuffleId = idOf(SHUFFLE, *list).withNumber(QueueNumbers.first(node.toShuffle.map(Song::mediaId)) - 1)
         val shuffle = TreeEntry(shuffleId, text(R.string.shuffle)).takeIf { node.toShuffle.size > 1 }
-        val shown = if (entries.size <= MAX_ENTRIES) {
-            entries
-        } else {
-            entries.chunked(MAX_ENTRIES).mapIndexed { index, part ->
-                val title = "${short(part.first().title)} – ${short(part.last().title)}"
-                folderEntry(title, *list.toTypedArray(), (index * MAX_ENTRIES).toString())
+        if (count > MAX_ENTRIES) {
+            val titles = node.songs.map { it.title } + node.folders.map { it.title }
+            return listOfNotNull(shuffle) + titles.chunked(MAX_ENTRIES).mapIndexed { index, part ->
+                folderEntry("${short(part.first())} – ${short(part.last())}", *list, (index * MAX_ENTRIES).toString())
             }
         }
-        return listOfNotNull(shuffle) + shown
+        return if (songs.isEmpty()) listOfNotNull(shuffle) + entries else entries + listOfNotNull(shuffle)
     }
+
+    /** A part of a long list also starts the queue, see [MusicTree]. */
+    private fun List<Song>.startingAt(place: Int) = if (place in 1 until size) drop(place) + take(place) else this
 
     /** The folder itself, or null if there is no such folder any more. */
     fun folder(id: String): TreeEntry? {
@@ -96,8 +99,10 @@ class MusicTree(
         val songId = parts[3].toLongOrNull()
         val index = parts[4].toIntOrNull()
         // The list may have changed since the car read it. A playlist can have a song twice.
-        val startAt = index?.takeIf { node.songs.getOrNull(it)?.id == songId } ?: node.songs.indexOfFirst { it.id == songId }
-        return if (startAt >= 0) Selection(node.songs, startAt, isShuffled = false) else null
+        val place = index?.takeIf { node.songs.getOrNull(it)?.id == songId } ?: node.songs.indexOfFirst { it.id == songId }
+        if (place < 0) return null
+        val part = if (node.songs.size + node.folders.size > MAX_ENTRIES) place / MAX_ENTRIES * MAX_ENTRIES else 0
+        return Selection(node.songs.startingAt(part), place - part, isShuffled = false)
     }
 
     private fun node(parts: List<String>): Node? {
