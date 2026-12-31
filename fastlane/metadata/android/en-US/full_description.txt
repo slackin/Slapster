@@ -17,7 +17,7 @@ PLAY IT ANYWHERE
 • Fill in missing album covers from a free online database, if you like
 • Plays FLAC, MP3, AAC, Ogg, Opus, WAV and more, and films with Dolby Digital or DTS sound
 • Playlists are ordinary files that also work in other players
-• Browse your music from your car over Bluetooth, if your car supports it
+• Browse your music from your car over Bluetooth, if your car supports it. Some phones block this, such as Samsung's and some of Motorola's: they only let cars browse a few apps that were chosen for them
 
 KEEP YOUR FILES TIDY
 • Move, copy, rename and delete files and folders, and make new ones

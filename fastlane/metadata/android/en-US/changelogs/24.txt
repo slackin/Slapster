@@ -1,0 +1,3 @@
+• Better in the car, on phones that let cars browse Slapster: the right song is marked in the list, a song you pick always starts to play, and Bluetooth no longer drops out on some phones
+• There's no Shuffle entry in the car's lists any more. Use the car's button, or the one in Slapster
+• Samsung phones and some Motorola phones only let cars browse a few apps that were chosen for them. Slapster can't change that. More in About Slapster

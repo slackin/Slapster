@@ -99,6 +99,10 @@ Keep this section current.
 - A BMW pauses before it picks a song from the queue, so `PlaybackService` starts playing then.
 - A BMW marks the song in the queue at the place that the picked one has in its folder. So songs
   come first in the lists of `MusicTree`. A part of a long list starts the queue.
+- Known, and not solved here: the list in a BMW's head-up display is that of the album announced
+  before. The phone gives the car the right list each time. The car only loads that one when it
+  connects, or when the phone says that another app plays. Announcing the list or the song again,
+  later, or twice didn't help.
 - Lists for cars are split at 150 entries, as Media3 cuts them off at 256 KB. There
   are no entries to shuffle or repeat: that's up to the car's own buttons, or the app, as the
   owner decided. Only the system and apps that may

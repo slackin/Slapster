@@ -66,6 +66,7 @@ fun AboutPage(onOpen: (MusicPage) -> Unit, onBack: () -> Unit, feedback: Feedbac
                 )
             }
         }
+        item { Row(stringResource(R.string.car), stringResource(R.string.car_summary)) { links.openUri(WEBSITE + "support/#car") } }
         item { Row(stringResource(R.string.website), stringResource(R.string.website_summary)) { links.openUri(WEBSITE) } }
         item {
             Row(stringResource(R.string.privacy), stringResource(R.string.privacy_summary)) {
